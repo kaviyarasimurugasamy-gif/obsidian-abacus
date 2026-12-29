@@ -1,4 +1,5 @@
 import { AudioController } from "./game/AudioController.js";
+import { DepthsScene } from "./game/DepthsScene.js";
 import { Game } from "./game/Game.js";
 import { GameState } from "./game/GameState.js";
 import { MenuScene } from "./game/MenuScene.js";
@@ -91,12 +92,16 @@ const reduceMotionToggle = document.querySelector("#reduce-motion");
 const fullscreenButton = document.querySelector("#fullscreen-button");
 const stageRiskLabel = document.querySelector("#stage-risk-label");
 const depthsRoute = document.querySelector("#depths-route");
+const depthsMap = document.querySelector(".depths-map");
 const depthsRouteStations = document.querySelector("#depths-route-stations");
+const depthsCanvas = document.querySelector("#depths-canvas");
+const depthsDirectionControls = document.querySelector("#depths-direction-controls");
 const depthsCurrentSite = document.querySelector("#depths-current-site");
 const depthsShadow = document.querySelector("#depths-shadow");
 const depthsShadowStatus = document.querySelector("#depths-shadow-status");
 const depthsShadowTrack = document.querySelector("#depths-shadow-track");
 const depthsShadowFill = document.querySelector("#depths-shadow-fill");
+const depthsWarning = document.querySelector("#depths-warning");
 const gameHud = {
   level: document.querySelector("#hud-level-name"),
   state: document.querySelector("#hud-run-state"),
@@ -143,6 +148,8 @@ const gameState = new GameState({ levels: LEVELS, progress: savedProgress });
 const menuScene = new MenuScene(menuCanvas);
 let activeScreen = screens.get("home");
 let activeGuideKey = null;
+let currentDepthStationIndex = 0;
+let depthsScene = null;
 
 function saveStoredValue(key, value, statusElement) {
   try {
@@ -187,6 +194,9 @@ function applyMotionPreference() {
   document.documentElement.classList.toggle("reduce-motion", settings.reduceMotion);
   game.setAnimationEnabled(!settings.reduceMotion);
   menuScene.setAnimationEnabled(!settings.reduceMotion);
+  if (depthsScene) {
+    depthsScene.setAnimationEnabled(!settings.reduceMotion);
+  }
 }
 
 function updateLevelSelection() {
@@ -321,11 +331,8 @@ function updateDepthsRoute(board) {
   }
 
   const stations = LEVELS[2].stations;
-  const activeStationIndex = stations.findIndex(
-    (station) => station.columns.includes(board.selectedColumn),
-  );
-  if (activeStationIndex < 0) {
-    throw new RangeError(`Rod ${board.selectedColumn + 1} is not assigned to a Shattered Depths outpost.`);
+  if (!Number.isInteger(currentDepthStationIndex) || currentDepthStationIndex >= stations.length) {
+    throw new RangeError(`Shattered Depths outpost ${currentDepthStationIndex} is not configured.`);
   }
 
   for (let index = 0; index < stations.length; index += 1) {
@@ -335,7 +342,7 @@ function updateDepthsRoute(board) {
       (column) => board.columnSums[column] === board.columnTargets[column],
     ).length;
     const secured = balancedRods === station.columns.length;
-    const isActive = index === activeStationIndex;
+    const isActive = index === currentDepthStationIndex;
     card.dataset.state = secured ? "secured" : isActive ? "active" : "waiting";
     card.setAttribute(
       "aria-label",
@@ -349,31 +356,44 @@ function updateDepthsRoute(board) {
     progress.textContent = `${balancedRods} / ${station.columns.length} RODS`;
   }
 
-  const activeStation = stations[activeStationIndex];
+  const activeStation = stations[currentDepthStationIndex];
   depthsCurrentSite.textContent = activeStation.name.toUpperCase();
-  const shadowProgress = Math.min(
-    100,
-    Math.max(0, Math.round((1 - board.timeRemaining / board.timeLimitSeconds) * 100)),
-  );
-  const secondsRemaining = Math.ceil(board.timeRemaining);
-  const shadowMessage = board.status === "complete"
-    ? "The Blackglass Vault holds. The shadow recedes."
-    : board.status === "timeup"
-      ? "The shadow has reached the outposts. Restart the trial."
-      : secondsRemaining <= 30
-        ? `The shadow is closing in. ${secondsRemaining} seconds remain.`
-        : `The shadow has crossed ${shadowProgress}% of the route.`;
-  depthsShadowFill.style.width = `${shadowProgress}%`;
-  depthsRoute.style.setProperty("--shadow-progress", `${shadowProgress}%`);
-  depthsShadowTrack.setAttribute("aria-valuenow", String(shadowProgress));
-  depthsShadowTrack.setAttribute("aria-valuetext", shadowMessage);
-  depthsShadowStatus.textContent = shadowMessage;
-  depthsShadow.classList.toggle(
-    "is-hunting",
-    secondsRemaining <= 30 && board.status !== "complete" && board.status !== "timeup",
-  );
-  depthsShadow.classList.toggle("is-claimed", board.status === "timeup");
   depthsRoute.classList.toggle("is-secured", board.status === "complete");
+}
+
+function handleDepthShadowUpdate({
+  warningState,
+  proximity,
+  remainingDelayMs,
+  collisionCount,
+}) {
+  const warningMessages = {
+    forming: `The echo wakes in ${Math.max(1, Math.ceil(remainingDelayMs / 1000))} seconds. Keep moving to avoid its first overlap.`,
+    tracking: "The shadow retraces your recorded steps, three seconds behind.",
+    near: "Shadow close — break away from its trail.",
+    caught: `Shadow collision ${collisionCount}. Eight seconds lost; move clear.`,
+    escaped: "The Blackglass Vault is secured. The shadow disperses.",
+    claimed: "The shadow closes the route. Restart the trial and keep moving.",
+  };
+  const message = warningMessages[warningState];
+  if (!message) {
+    throw new Error(`Unknown Shattered Depths shadow state "${warningState}".`);
+  }
+  const safeProximity = Math.min(100, Math.max(0, Math.round(proximity)));
+  depthsShadowFill.style.width = `${safeProximity}%`;
+  depthsRoute.style.setProperty("--shadow-progress", `${safeProximity}%`);
+  depthsShadowTrack.setAttribute("aria-valuenow", String(safeProximity));
+  depthsShadowTrack.setAttribute("aria-valuetext", message);
+  depthsShadowStatus.textContent = message;
+  depthsWarning.textContent = message;
+  depthsWarning.dataset.state = warningState;
+  depthsShadow.classList.toggle("is-hunting", warningState === "near");
+  depthsShadow.classList.toggle("is-claimed", warningState === "caught" || warningState === "claimed");
+  depthsMap.classList.toggle(
+    "is-shadow-close",
+    warningState === "near" || warningState === "caught" || warningState === "claimed",
+  );
+  depthsMap.classList.toggle("is-colliding", warningState === "caught");
 }
 
 function updateGameHud(board) {
@@ -381,6 +401,7 @@ function updateGameHud(board) {
   const timeExpired = board.status === "timeup";
   const completed = board.status === "complete";
   const controlsLocked = paused || timeExpired || completed;
+  const depthsControlsLocked = board.level !== 2 || controlsLocked;
   const progressRatio = board.timeLimitSeconds > 0
     ? Math.max(0, Math.min(1, board.timeRemaining / board.timeLimitSeconds))
     : 0;
@@ -439,7 +460,7 @@ function updateGameHud(board) {
   gameHud.overlayTitle.textContent = paused
     ? "Trial paused"
     : timeExpired
-      ? "Time has run out"
+      ? board.level === 2 ? "The shadow closes the route" : "Time has run out"
       : ledgerUnlocked
         ? "The quarry ledger is open"
         : completed && board.level === 2
@@ -448,7 +469,9 @@ function updateGameHud(board) {
   gameHud.overlayMessage.textContent = paused
     ? "The countdown is held. Resume when you are ready."
     : timeExpired
-      ? "This attempt is over. Restart the trial to begin again."
+      ? board.level === 2
+        ? "The shadow has replayed your path. Restart and keep moving to evade its echo."
+        : "This attempt is over. Restart the trial to begin again."
       : ledgerUnlocked
         ? "Every rod is balanced. Level two is unlocked and your ledger is saved."
         : completed && board.level === 2
@@ -467,6 +490,11 @@ function updateGameHud(board) {
     : `${board.levelName.toUpperCase()} / 07 RODS`;
   stageRiskLabel.textContent = board.level === 2 ? "3 OUTPOSTS / 2 CLEAVAGES" : "35 CRYSTALS";
   updateDepthsRoute(board);
+  depthsCanvas.inert = depthsControlsLocked;
+  depthsCanvas.setAttribute("aria-disabled", String(depthsControlsLocked));
+  for (const button of depthsDirectionControls.querySelectorAll("button")) {
+    button.disabled = depthsControlsLocked;
+  }
   lessonGuide.hidden = !board.isGuided;
   if (board.isGuided) {
     const levelComplete = board.status === "complete";
@@ -522,7 +550,7 @@ function updatePuzzlePresentation(board) {
   playIntroduction.textContent = board.isGuided
     ? "Follow the quarry field guide. Each completed puzzle unlocks the next lesson."
     : board.level === 2
-      ? "Balance the Rim Array, Cleavage Span, and Blackglass Vault. The shadow advances with the clock; cross the fractured route before it reaches you."
+      ? "Balance the three outposts while navigating the fractured route. The shadow retraces your recorded path three seconds later; evade its echo."
       : "Drag individual beads to shape the sum, or choose a crystal from the rod controls below.";
 }
 
@@ -562,8 +590,17 @@ function handleBoardChange(board, reason) {
   currentValue.textContent = String(board.total).padStart(2, "0");
   updatePuzzlePresentation(board);
   updateGameHud(board);
+  if (board.level === 2 && depthsScene && (board.status === "complete" || board.status === "timeup")) {
+    if (board.status === "complete") {
+      depthsScene.complete();
+    } else {
+      depthsScene.fail();
+    }
+  }
   if (reason === "timeUp") {
-    gameFeedback.textContent = "Time is up. Restart the trial to try again.";
+    gameFeedback.textContent = board.level === 2
+      ? "The shadow closes the route. Restart and break away from its recorded path."
+      : "Time is up. Restart the trial to try again.";
     audio.playCue(150, 0.32);
     return;
   }
@@ -590,6 +627,26 @@ function handleBoardChange(board, reason) {
 }
 
 const game = new Game(canvas, gameState, handleBoardChange);
+depthsScene = new DepthsScene(depthsCanvas, depthsDirectionControls, {
+  stations: LEVELS[2].stations,
+  onCollision: ({ penaltySeconds }) => {
+    if (!gameState.applyHazardPenalty(penaltySeconds)) {
+      return;
+    }
+    gameFeedback.textContent = gameState.getSnapshot().status === "timeup"
+      ? "The shadow closes the route after the collision. Restart to try again."
+      : `The shadow caught your echo. ${penaltySeconds} seconds lost; move clear.`;
+    audio.playCue(130, 0.28);
+  },
+  onShadowUpdate: handleDepthShadowUpdate,
+  onStationChange: (stationIndex) => {
+    currentDepthStationIndex = stationIndex;
+    const board = gameState.getSnapshot();
+    if (board.level === 2) {
+      updateDepthsRoute(board);
+    }
+  },
+});
 buildRodControls();
 updateGameHud(gameState.getSnapshot());
 menuScene.start();
@@ -617,8 +674,14 @@ function navigateTo(screenName) {
   }
   if (nextScreen === screens.get("play")) {
     game.start();
+    if (gameState.getSnapshot().level === 2) {
+      depthsScene.start();
+    } else {
+      depthsScene.pause();
+    }
   } else {
     game.pause();
+    depthsScene.pause();
   }
 
   for (const button of navigationButtons) {
@@ -665,6 +728,7 @@ function startLevel(levelNumber) {
     return;
   }
 
+  depthsScene.reset();
   game.setPaused(false);
   const board = gameState.getSnapshot();
   updatePuzzlePresentation(board);
@@ -672,6 +736,11 @@ function startLevel(levelNumber) {
   gameFeedback.textContent = board.isGuided
     ? board.stageInstruction
     : `Set the crystals to ${board.target}.`;
+  if (levelNumber === 2) {
+    depthsScene.start();
+  } else {
+    depthsScene.pause();
+  }
   navigateTo("play");
 }
 
@@ -816,6 +885,11 @@ gameHud.pause.addEventListener("click", () => {
   if (!game.setPaused(shouldPause)) {
     return;
   }
+  if (shouldPause) {
+    depthsScene.pause();
+  } else if (gameState.getSnapshot().level === 2) {
+    depthsScene.start();
+  }
   updateGameHud(gameState.getSnapshot());
   gameFeedback.textContent = shouldPause
     ? "Trial paused. The countdown will resume with the board."
@@ -824,6 +898,10 @@ gameHud.pause.addEventListener("click", () => {
 });
 gameHud.restart.addEventListener("click", () => {
   game.restart();
+  depthsScene.reset();
+  if (gameState.getSnapshot().level === 2) {
+    depthsScene.start();
+  }
   gameFeedback.textContent = `Trial restarted. Set the crystals to ${gameState.getSnapshot().target}.`;
   audio.playCue(340, 0.12);
 });

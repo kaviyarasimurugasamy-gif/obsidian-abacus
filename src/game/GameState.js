@@ -305,6 +305,24 @@ export class GameState {
     }
   }
 
+  applyHazardPenalty(seconds) {
+    if (!Number.isFinite(seconds) || seconds <= 0) {
+      throw new RangeError("Hazard time penalties must be positive finite seconds.");
+    }
+    if (this.level !== 2 || this.isBoardLocked()) {
+      return false;
+    }
+
+    this.timeRemaining = Math.max(0, this.timeRemaining - seconds);
+    if (this.timeRemaining === 0) {
+      this.status = "timeup";
+      this.emit("timeUp");
+      return true;
+    }
+    this.emit("hazardCollision");
+    return true;
+  }
+
   finishAnimations() {
     this.abacus.finishAnimations();
   }
