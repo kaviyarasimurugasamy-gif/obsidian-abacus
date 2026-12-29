@@ -49,7 +49,7 @@ export class CanvasRenderer {
       context.drawImage(this.backgroundCanvas, 0, 0);
       this.drawAtmosphere(context, elapsedTime);
     }
-    this.drawAbacus(context, elapsedTime, counts, options.selectedColumn);
+    this.drawAbacus(context, elapsedTime, counts, options);
   }
 
   drawBackground(context) {
@@ -278,7 +278,7 @@ export class CanvasRenderer {
     context.restore();
   }
 
-  drawAbacus(context, elapsedTime, counts, selectedColumn) {
+  drawAbacus(context, elapsedTime, counts, options) {
     const frame = ABACUS_LAYOUT.frame;
     const glow = 0.12 + Math.sin(elapsedTime / 1800) * 0.025;
 
@@ -304,9 +304,58 @@ export class CanvasRenderer {
     this.roundRect(context, inner.x, inner.y, inner.width, inner.height, 8);
     context.fill();
 
-    this.drawRail(context, inner.x + 12, 150, inner.width - 24);
-    this.drawRail(context, inner.x + 12, 344, inner.width - 24);
-    this.drawBeads(context, inner, elapsedTime, counts, selectedColumn);
+    this.drawTargetIndicator(context, inner, options.target, options.total || 0);
+    this.drawRail(context, inner.x + 12, ABACUS_LAYOUT.upperRailY, inner.width - 24);
+    this.drawRail(context, inner.x + 12, ABACUS_LAYOUT.lowerRailY, inner.width - 24);
+    this.drawBeads(
+      context,
+      elapsedTime,
+      inner,
+      counts,
+      options.selectedColumn,
+      options.assembly,
+    );
+  }
+
+  drawTargetIndicator(context, inner, target, total) {
+    if (!Number.isInteger(target)) {
+      return;
+    }
+
+    const centerX = inner.x + inner.width / 2;
+    const plate = { x: centerX - 76, y: 99, width: 152, height: 41 };
+    context.save();
+    context.fillStyle = "rgba(5, 8, 11, 0.88)";
+    this.roundRect(context, plate.x, plate.y, plate.width, plate.height, 5);
+    context.fill();
+    context.strokeStyle = "rgba(243, 189, 105, 0.28)";
+    context.lineWidth = 1;
+    this.roundRect(context, plate.x, plate.y, plate.width, plate.height, 5);
+    context.stroke();
+
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.font = "7px monospace";
+    context.fillStyle = "rgba(224, 214, 194, 0.76)";
+    context.fillText("TARGET SUM", centerX, 109);
+    context.font = "bold 11px monospace";
+    context.fillStyle = total === target ? COLORS.crystal : COLORS.railHighlight;
+    context.fillText(String(target).padStart(2, "0"), centerX, 120);
+
+    const meter = { x: centerX - 52, y: 132, width: 104, height: 2 };
+    context.fillStyle = "rgba(226, 222, 214, 0.16)";
+    this.roundRect(context, meter.x, meter.y, meter.width, meter.height, 1);
+    context.fill();
+    const progress = Math.min(Math.max(total / Math.max(target, 1), 0), 1);
+    const progressColor = total === target ? COLORS.crystal : COLORS.bead;
+    context.fillStyle = progressColor;
+    context.shadowColor = progressColor;
+    context.shadowBlur = 5;
+    if (progress > 0) {
+      this.roundRect(context, meter.x, meter.y, meter.width * progress, meter.height, 1);
+      context.fill();
+    }
+    context.restore();
   }
 
   drawRail(context, x, y, width) {
@@ -330,21 +379,54 @@ export class CanvasRenderer {
     context.restore();
   }
 
-  drawBeads(context, inner, elapsedTime, counts, selectedColumn) {
-    const columnSpacing = inner.width / (COLUMN_COUNT + 1);
-    const beadRadius = 19;
-    const rowSpacing = ABACUS_LAYOUT.beadSpacing;
+  drawBeads(context, elapsedTime, inner, counts, selectedColumn, assembly) {
+    const columnCount = assembly ? assembly.columns.length : COLUMN_COUNT;
+    const beadsPerColumn = assembly ? assembly.beadsPerColumn : BEADS_PER_COLUMN;
+    const columnSpacing = inner.width / (columnCount + 1);
+    const beadRadius = assembly ? assembly.beadRadius : ABACUS_LAYOUT.beadRadius;
+    const upperStart = ABACUS_LAYOUT.upperRailY + beadRadius + 2;
+    const rowSpacing = assembly ? assembly.beadSpacing : ABACUS_LAYOUT.beadSpacing;
+    const activeOffset = assembly ? assembly.activeOffset : ABACUS_LAYOUT.activeOffset;
+    const beadsByColumn = Array.from({ length: columnCount }, () => []);
+    if (assembly) {
+      for (const bead of assembly.beads) {
+        beadsByColumn[bead.columnIndex].push(bead);
+      }
+    }
 
-    for (let column = 0; column < COLUMN_COUNT; column += 1) {
-      const x = inner.x + columnSpacing * (column + 1);
-      const sway = Math.sin(elapsedTime / 2400 + column * 0.7) * 1.5;
+    for (let columnIndex = 0; columnIndex < columnCount; columnIndex += 1) {
+      const column = assembly
+        ? assembly.columns[columnIndex]
+        : { x: inner.x + columnSpacing * (columnIndex + 1) };
+      const x = column.x;
+      const sway = assembly ? 0 : Math.sin(elapsedTime / 2400 + columnIndex * 0.7) * 1.5;
+      const beads = assembly
+        ? beadsByColumn[columnIndex]
+        : Array.from({ length: beadsPerColumn }, (_, index) => {
+          const active = index >= beadsPerColumn - (counts[columnIndex] || 0);
+          return {
+            value: 1,
+            active,
+            position: {
+              x,
+              y: upperStart + index * rowSpacing + (active ? activeOffset : 0) + sway,
+            },
+          };
+        });
 
-      if (column === selectedColumn) {
+      if (columnIndex === selectedColumn) {
         context.save();
         context.strokeStyle = "rgba(120, 229, 238, 0.25)";
         context.shadowColor = COLORS.crystal;
         context.shadowBlur = 12;
-        this.roundRect(context, x - 29, 181, 58, 174, 8);
+        this.roundRect(
+          context,
+          x - columnSpacing * 0.34,
+          ABACUS_LAYOUT.upperRailY + 8,
+          columnSpacing * 0.68,
+          ABACUS_LAYOUT.lowerRailY - ABACUS_LAYOUT.upperRailY - 16,
+          8,
+        );
         context.stroke();
         context.restore();
       }
@@ -367,19 +449,24 @@ export class CanvasRenderer {
       context.shadowBlur = 7;
       context.fillStyle = COLORS.crystal;
       context.beginPath();
-      context.arc(x, 112, 2.5, 0, Math.PI * 2);
+      context.arc(x, ABACUS_LAYOUT.rodTop, 2.5, 0, Math.PI * 2);
       context.fill();
       context.restore();
 
-      for (let bead = 0; bead < BEADS_PER_COLUMN; bead += 1) {
-        const y = ABACUS_LAYOUT.beadStartY + bead * rowSpacing + sway;
-        const active = bead >= BEADS_PER_COLUMN - (counts[column] || 0);
-        this.drawBead(context, x, y, beadRadius, active);
+      for (const bead of beads) {
+        this.drawBead(
+          context,
+          bead.position.x,
+          bead.position.y,
+          beadRadius,
+          bead.active,
+          bead.value,
+        );
       }
     }
   }
 
-  drawBead(context, x, y, radius, active) {
+  drawBead(context, x, y, radius, active, value) {
     const baseColor = active ? COLORS.bead : COLORS.inactiveBead;
     const shadowColor = active ? COLORS.beadShadow : COLORS.inactiveBeadShadow;
     const bead = context.createRadialGradient(
@@ -408,6 +495,12 @@ export class CanvasRenderer {
       context.fillStyle = "rgba(255, 249, 232, 0.52)";
       context.fill();
     }
+
+    context.fillStyle = active ? "rgba(31, 20, 15, 0.72)" : "rgba(223, 236, 235, 0.58)";
+    context.font = "bold 8px monospace";
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(String(value), x, y + 1);
   }
 
   roundRect(context, x, y, width, height, radius) {

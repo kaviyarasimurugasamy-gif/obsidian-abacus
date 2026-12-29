@@ -5,6 +5,12 @@ export function pointInRect(point, rect) {
     && point.y <= rect.y + rect.height;
 }
 
+export function pointInCircle(point, circle) {
+  const deltaX = point.x - circle.x;
+  const deltaY = point.y - circle.y;
+  return deltaX * deltaX + deltaY * deltaY <= circle.radius * circle.radius;
+}
+
 export function rectsIntersect(first, second) {
   return first.x < second.x + second.width
     && first.x + first.width > second.x

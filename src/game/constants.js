@@ -7,8 +7,11 @@ export const ABACUS_LAYOUT = Object.freeze({
   inner: Object.freeze({ x: 144, y: 92, width: 672, height: 356 }),
   rodTop: 112,
   rodBottom: 428,
-  beadStartY: 202,
-  beadSpacing: 34,
+  upperRailY: 150,
+  lowerRailY: 344,
+  beadRadius: 12,
+  beadSpacing: 36,
+  activeOffset: 12,
 });
 
 export const COLORS = {

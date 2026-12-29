@@ -1,4 +1,5 @@
 import { BEADS_PER_COLUMN, COLUMN_COUNT } from "./constants.js";
+import { AbacusAssembly } from "./AbacusAssembly.js";
 
 export class GameState {
   constructor({ levels, progress, columnCount = COLUMN_COUNT, beadsPerColumn = BEADS_PER_COLUMN }) {
@@ -19,12 +20,12 @@ export class GameState {
     this.levels = levels;
     this.columnCount = columnCount;
     this.beadsPerColumn = beadsPerColumn;
+    this.abacus = new AbacusAssembly({ columnCount, beadsPerColumn });
     this.progress = {
       level1Complete: Boolean(progress && progress.level1Complete === true),
       level2Complete: Boolean(progress && progress.level1Complete === true && progress.level2Complete === true),
     };
     this.level = 1;
-    this.beads = Array(columnCount).fill(0);
     this.total = 0;
     this.status = "ready";
     this.selectedColumn = 0;
@@ -43,7 +44,8 @@ export class GameState {
     return {
       level: this.level,
       target: this.levels[this.level].target,
-      beads: [...this.beads],
+      beads: this.abacus.getColumnCounts(),
+      assembly: this.abacus.getSnapshot(),
       total: this.total,
       status: this.status,
       selectedColumn: this.selectedColumn,
@@ -60,7 +62,7 @@ export class GameState {
     }
 
     this.level = level;
-    this.beads.fill(0);
+    this.abacus.clear();
     this.total = 0;
     this.status = "ready";
     this.emit("levelChanged");
@@ -79,7 +81,7 @@ export class GameState {
   addBead(column) {
     this.validateColumn(column);
     this.selectedColumn = column;
-    this.beads[column] = (this.beads[column] + 1) % (this.beadsPerColumn + 1);
+    this.abacus.cycleColumn(column);
     this.recalculateTotal();
     this.status = "playing";
     this.emit("boardChanged");
@@ -88,14 +90,35 @@ export class GameState {
   removeBead(column) {
     this.validateColumn(column);
     this.selectedColumn = column;
-    this.beads[column] = Math.max(0, this.beads[column] - 1);
+    this.abacus.removeBead(column);
     this.recalculateTotal();
     this.status = "playing";
     this.emit("boardChanged");
   }
 
+  toggleBead(beadId, direction = 1) {
+    const bead = this.abacus.getBead(beadId);
+    if (!this.abacus.toggleBead(beadId, direction)) {
+      return false;
+    }
+
+    this.selectedColumn = bead.columnIndex;
+    this.recalculateTotal();
+    this.status = "playing";
+    this.emit("boardChanged");
+    return true;
+  }
+
+  update(deltaTime) {
+    this.abacus.update(deltaTime);
+  }
+
+  finishAnimations() {
+    this.abacus.finishAnimations();
+  }
+
   clearBoard() {
-    this.beads.fill(0);
+    this.abacus.clear();
     this.total = 0;
     this.status = "ready";
     this.emit("boardChanged");
@@ -126,7 +149,7 @@ export class GameState {
   }
 
   recalculateTotal() {
-    this.total = this.beads.reduce((sum, count) => sum + count, 0);
+    this.total = this.abacus.getTotal();
   }
 
   emit(reason) {

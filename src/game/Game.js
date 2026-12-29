@@ -5,8 +5,13 @@ import { InputManager } from "./InputManager.js";
 
 export class Game {
   constructor(canvas, gameState, onStateChange = () => {}) {
-    if (!gameState || typeof gameState.getSnapshot !== "function" || typeof gameState.subscribe !== "function") {
-      throw new TypeError("Game requires a shared GameState instance.");
+    if (
+      !gameState
+      || typeof gameState.getSnapshot !== "function"
+      || typeof gameState.subscribe !== "function"
+      || !gameState.abacus
+    ) {
+      throw new TypeError("Game requires a shared GameState with an abacus assembly.");
     }
 
     this.canvas = canvas;
@@ -28,6 +33,8 @@ export class Game {
       (interpolation) => this.render(interpolation),
     );
     this.input = new InputManager(canvas, {
+      abacus: this.state.abacus,
+      onActivateBead: (beadId, direction) => this.state.toggleBead(beadId, direction),
       onActivateColumn: (column, direction) => {
         if (direction > 0) {
           this.state.addBead(column);
@@ -39,12 +46,22 @@ export class Game {
     });
     this.unsubscribe = this.state.subscribe((snapshot, reason) => {
       this.snapshot = snapshot;
+      if (!this.isAnimationAllowed()) {
+        this.state.finishAnimations();
+        this.snapshot = this.state.getSnapshot();
+      }
       this.input.syncFocusedColumn(snapshot.selectedColumn);
       this.onStateChange(snapshot, reason);
       this.render(0, 0);
     });
     this.resizeObserver = new ResizeObserver(() => this.resize());
-    this.handleMotionPreferenceChange = () => this.updateLoopState();
+    this.handleMotionPreferenceChange = () => {
+      if (!this.isAnimationAllowed()) {
+        this.state.finishAnimations();
+        this.snapshot = this.state.getSnapshot();
+      }
+      this.updateLoopState();
+    };
     this.motionPreference.addEventListener("change", this.handleMotionPreferenceChange);
     this.resizeObserver.observe(canvas);
     this.resize();
@@ -74,6 +91,10 @@ export class Game {
 
   setAnimationEnabled(enabled) {
     this.animationEnabled = enabled;
+    if (!this.isAnimationAllowed()) {
+      this.state.finishAnimations();
+      this.snapshot = this.state.getSnapshot();
+    }
     this.updateLoopState();
   }
 
@@ -91,6 +112,8 @@ export class Game {
   }
 
   update(deltaTime) {
+    this.state.update(deltaTime);
+    this.snapshot = this.state.getSnapshot();
     this.elapsedTime += deltaTime;
   }
 
@@ -100,6 +123,9 @@ export class Game {
       : 0;
     this.renderer.render(this.context, elapsedTime, this.snapshot.beads, {
       selectedColumn: this.snapshot.selectedColumn,
+      target: this.snapshot.target,
+      total: this.snapshot.total,
+      assembly: this.snapshot.assembly,
     });
   }
 

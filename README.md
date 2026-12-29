@@ -22,6 +22,7 @@ src/
     Game.js               Canvas lifecycle and engine composition
     GameLoop.js           Fixed-step updates, capped delta, frame scheduling
     GameState.js          Central level, board, and progress state
+    AbacusAssembly.js     Reusable columns, rails, bead identities, and bounds
     InputManager.js       Keyboard and pointer input routing
     collision.js          Reusable point, rectangle, and circle tests
     CanvasRenderer.js     Cached quarry backdrop and abacus drawing
@@ -43,9 +44,9 @@ The interface uses obsidian black as its base, lava orange and golden amber for 
 
 The app includes the cinematic main menu, level selection, play, instructions, settings, and credits screens. Level-one completion unlocks level two and is saved locally. Volume and reduced-motion preferences are also stored in browser local storage.
 
-In a trial, each of the seven rods holds zero to five crystals. Build the displayed total with the rod buttons or click a rod on the canvas, then check your answer. The Ember Trial target is 7; completing it unlocks the Tide of Glass target of 23.
+In a trial, each of the seven rods holds zero to five individually identified unit beads. Build the displayed total with the rod buttons or click any individual bead to slide it toward or away from its stop, then check your answer. The Ember Trial target is 7; completing it unlocks the Tide of Glass target of 23.
 
-The reusable game engine uses a fixed 60 Hz simulation step with capped frame deltas, a centralized observable game state, device-pixel-ratio-aware resizing, and shared pointer hit tests. Pointer Events cover mouse, pen, and touch; the canvas also supports arrow-key rod selection and Enter/Space activation. Both playable levels use the same engine and renderer.
+The reusable game engine uses a fixed 60 Hz simulation step with capped frame deltas, a centralized observable game state, device-pixel-ratio-aware resizing, and shared pointer hit tests. Each bead has a stable ID, unit value, column and rail association, and bounded animated position. Pointer Events target individual beads; keyboard and rod controls operate on the same assembly. Both playable levels use the same engine and renderer.
 
 The main-menu explorer moves smoothly with the arrow keys or WASD, idles with subtle breathing and lantern animation, and collides with quarry rocks and world boundaries. Smaller screens provide hold-to-move directional controls.
 
