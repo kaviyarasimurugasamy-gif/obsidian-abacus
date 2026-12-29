@@ -19,8 +19,12 @@ index.html
 src/
   main.js                 Application entry point
   game/
-    Game.js               Abacus input, canvas lifecycle, animation loop
-    CanvasRenderer.js     Abacus scene rendering
+    Game.js               Canvas lifecycle and engine composition
+    GameLoop.js           Fixed-step updates, capped delta, frame scheduling
+    GameState.js          Central level, board, and progress state
+    InputManager.js       Keyboard and pointer input routing
+    collision.js          Reusable point, rectangle, and circle tests
+    CanvasRenderer.js     Cached background and abacus drawing
     AudioController.js    Adjustable synthesized game tones
     MenuScene.js          Quarry atmosphere, animated abacus, ember particles
     constants.js          Shared canvas dimensions and game palette
@@ -36,9 +40,11 @@ assets/
 
 The interface uses obsidian black as its base, lava orange and golden amber for emphasis, and crystal cyan for cool highlights. Shared colors, typography, and panel treatments are defined in `src/styles/main.css`; the canvas palette lives in `src/game/constants.js`.
 
-The app includes Sanctum, level selection, play, instructions, settings, and credits screens. Level-one completion unlocks level two and is saved locally. Volume and reduced-motion preferences are also stored in browser local storage.
+The app includes the cinematic main menu, level selection, play, instructions, settings, and credits screens. Level-one completion unlocks level two and is saved locally. Volume and reduced-motion preferences are also stored in browser local storage.
 
 In a trial, each of the seven rods holds zero to five crystals. Build the displayed total with the rod buttons or click a rod on the canvas, then check your answer. The Ember Trial target is 7; completing it unlocks the Tide of Glass target of 23.
+
+The reusable game engine uses a fixed 60 Hz simulation step with capped frame deltas, a centralized observable game state, device-pixel-ratio-aware resizing, and shared pointer hit tests. Pointer Events cover mouse, pen, and touch; the canvas also supports arrow-key rod selection and Enter/Space activation. Both playable levels use the same engine and renderer.
 
 The layout adapts to narrow screens, provides visible keyboard focus, and honors reduced-motion preferences. Keep interactive elements semantic and reuse the shared tokens and component styles when adding screens or gameplay controls.
 

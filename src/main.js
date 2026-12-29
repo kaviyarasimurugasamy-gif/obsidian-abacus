@@ -1,5 +1,6 @@
 import { AudioController } from "./game/AudioController.js";
 import { Game } from "./game/Game.js";
+import { GameState } from "./game/GameState.js";
 import { MenuScene } from "./game/MenuScene.js";
 import { BEADS_PER_COLUMN, COLUMN_COUNT } from "./game/constants.js";
 
@@ -48,14 +49,14 @@ const settings = readStoredValue(
     && value.volume <= 100
     && typeof value.reduceMotion === "boolean",
 );
-const progress = readStoredValue(
+const savedProgress = readStoredValue(
   STORAGE_KEYS.progress,
   DEFAULT_PROGRESS,
   (value) => value
     && typeof value.level1Complete === "boolean"
     && typeof value.level2Complete === "boolean",
 );
-progress.level2Complete = progress.level1Complete && progress.level2Complete;
+savedProgress.level2Complete = savedProgress.level1Complete && savedProgress.level2Complete;
 
 const screens = new Map(
   [...document.querySelectorAll("[data-screen]")].map((screen) => [screen.dataset.screen, screen]),
@@ -84,10 +85,9 @@ if (!(menuCanvas instanceof HTMLCanvasElement)) {
 }
 
 const audio = new AudioController(settings.volume / 100);
+const gameState = new GameState({ levels: LEVELS, progress: savedProgress });
 const menuScene = new MenuScene(menuCanvas);
 let activeScreen = screens.get("home");
-let activeLevel = 1;
-let activeTarget = LEVELS[activeLevel].target;
 
 function saveStoredValue(key, value, statusElement) {
   try {
@@ -112,6 +112,7 @@ function applyMotionPreference() {
 }
 
 function updateLevelSelection() {
+  const progress = gameState.getSnapshot().progress;
   levelTwoButton.disabled = !progress.level1Complete;
   levelTwoButton.textContent = progress.level1Complete ? "Enter level two" : "Complete level one to unlock";
   levelTwoStatus.textContent = progress.level1Complete ? "UNLOCKED" : "LOCKED";
@@ -121,15 +122,16 @@ function updateLevelSelection() {
     : "Complete the Ember Trial to open the second path.";
 }
 
-function updateRodControls(counts) {
+function updateRodControls(board) {
   for (const button of rodControls.querySelectorAll("[data-column]")) {
     const column = Number(button.dataset.column);
-    const count = counts[column];
+    const count = board.beads[column];
     const action = count === BEADS_PER_COLUMN ? "Activate to clear this rod." : "Activate to add one crystal.";
     button.setAttribute(
       "aria-label",
       `Rod ${column + 1}: ${count} of ${BEADS_PER_COLUMN} crystals. ${action}`,
     );
+    button.classList.toggle("is-selected", column === board.selectedColumn);
     button.querySelector(".rod-count").textContent = `${count} / ${BEADS_PER_COLUMN}`;
     button.querySelectorAll(".rod-bead").forEach((bead, index) => {
       bead.classList.toggle("is-set", index < count);
@@ -164,16 +166,18 @@ function buildRodControls() {
   }
 }
 
-function handleBoardChange(board) {
+function handleBoardChange(board, reason) {
   currentValue.textContent = String(board.total).padStart(2, "0");
-  gameFeedback.textContent = `Current count: ${board.total}. Target: ${activeTarget}.`;
-  updateRodControls(board.counts);
-  audio.playCue(280 + board.total * 14, 0.075);
+  updateRodControls(board);
+  if (reason === "boardChanged") {
+    gameFeedback.textContent = `Current count: ${board.total}. Target: ${board.target}.`;
+    audio.playCue(280 + board.total * 14, 0.075);
+  }
 }
 
-const game = new Game(canvas, handleBoardChange);
+const game = new Game(canvas, gameState, handleBoardChange);
 buildRodControls();
-updateRodControls(game.getBoardState().counts);
+updateRodControls(gameState.getSnapshot());
 menuScene.start();
 applyMotionPreference();
 
@@ -242,53 +246,49 @@ function navigateTo(screenName) {
 }
 
 function startLevel(levelNumber) {
-  if (levelNumber === 2 && !progress.level1Complete) {
+  if (!gameState.selectLevel(levelNumber)) {
     navigateTo("levels");
     return;
   }
-  if (!LEVELS[levelNumber]) {
-    throw new RangeError(`Level ${levelNumber} is not available.`);
-  }
 
-  activeLevel = levelNumber;
-  activeTarget = LEVELS[activeLevel].target;
-  document.querySelector("#target-value").textContent = String(activeTarget).padStart(2, "0");
+  const level = LEVELS[levelNumber];
+  targetValue.textContent = String(level.target).padStart(2, "0");
   document.querySelector("#level-eyebrow").textContent =
-    `LEVEL 0${activeLevel} / ${LEVELS[activeLevel].name.toUpperCase()}`;
-  document.querySelector("#challenge-level-name").textContent = LEVELS[activeLevel].name.toUpperCase();
-  document.querySelector("#challenge-level-roman").textContent = LEVELS[activeLevel].roman;
-  game.clearBoard();
-  gameFeedback.textContent = `Set the crystals to ${activeTarget}.`;
+    `LEVEL 0${levelNumber} / ${level.name.toUpperCase()}`;
+  document.querySelector("#challenge-level-name").textContent = level.name.toUpperCase();
+  document.querySelector("#challenge-level-roman").textContent = level.roman;
+  gameFeedback.textContent = `Set the crystals to ${level.target}.`;
   navigateTo("play");
 }
 
 function checkAnswer() {
-  const total = game.getBoardState().total;
-  if (total !== activeTarget) {
-    gameFeedback.textContent = `Not quite. Your count is ${total}; the target is ${activeTarget}. Adjust the rods and try again.`;
+  const isCorrect = gameState.checkAnswer();
+  const board = gameState.getSnapshot();
+  if (!isCorrect) {
+    gameFeedback.textContent = `Not quite. Your count is ${board.total}; the target is ${board.target}. Adjust the rods and try again.`;
     audio.playCue(190, 0.16);
     return;
   }
 
-  if (activeLevel === 1 && !progress.level1Complete) {
-    const nextProgress = { ...progress, level1Complete: true };
+  if (board.level === 1 && !board.progress.level1Complete) {
+    const nextProgress = { ...board.progress, level1Complete: true };
     if (!saveStoredValue(STORAGE_KEYS.progress, nextProgress, gameFeedback)) {
       gameFeedback.textContent = "Correct! Progress could not be saved, so level two remains locked.";
       return;
     }
-    Object.assign(progress, nextProgress);
+    gameState.setProgress(nextProgress);
     updateLevelSelection();
     gameFeedback.textContent = "A perfect count. Level two is now unlocked and saved on this device.";
-  } else if (activeLevel === 2 && !progress.level2Complete) {
-    const nextProgress = { ...progress, level2Complete: true };
+  } else if (board.level === 2 && !board.progress.level2Complete) {
+    const nextProgress = { ...board.progress, level2Complete: true };
     if (!saveStoredValue(STORAGE_KEYS.progress, nextProgress, gameFeedback)) {
       gameFeedback.textContent = "Correct! This victory could not be saved on this device.";
       return;
     }
-    Object.assign(progress, nextProgress);
+    gameState.setProgress(nextProgress);
     gameFeedback.textContent = "The Tide of Glass is mastered. Your victory is saved on this device.";
   } else {
-    gameFeedback.textContent = `A perfect count. ${LEVELS[activeLevel].name} is complete.`;
+    gameFeedback.textContent = `A perfect count. ${LEVELS[board.level].name} is complete.`;
   }
 
   audio.playCue(740, 0.22);
@@ -324,14 +324,16 @@ async function toggleFullscreen() {
 for (const button of navigationButtons) {
   button.addEventListener("click", () => {
     if (button.dataset.screenTarget === "play") {
-      startLevel(activeLevel);
+      startLevel(gameState.getSnapshot().level);
       return;
     }
     navigateTo(button.dataset.screenTarget);
   });
 }
 
-document.querySelector("#menu-play").addEventListener("click", () => startLevel(activeLevel));
+document.querySelector("#menu-play").addEventListener("click", () => {
+  startLevel(gameState.getSnapshot().level);
+});
 
 for (const button of document.querySelectorAll("[data-level-choice]")) {
   button.addEventListener("click", () => startLevel(Number(button.dataset.levelChoice)));
@@ -340,13 +342,13 @@ for (const button of document.querySelectorAll("[data-level-choice]")) {
 rodControls.addEventListener("click", (event) => {
   const button = event.target.closest("[data-column]");
   if (button) {
-    game.adjustColumn(Number(button.dataset.column));
+    gameState.addBead(Number(button.dataset.column));
   }
 });
 
 document.querySelector("#reset-board").addEventListener("click", () => {
-  game.clearBoard();
-  gameFeedback.textContent = `Board cleared. Set the crystals to ${activeTarget}.`;
+  gameState.clearBoard();
+  gameFeedback.textContent = `Board cleared. Set the crystals to ${gameState.getSnapshot().target}.`;
   audio.playCue(330, 0.1);
 });
 document.querySelector("#check-answer").addEventListener("click", checkAnswer);

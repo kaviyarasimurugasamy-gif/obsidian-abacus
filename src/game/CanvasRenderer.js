@@ -1,4 +1,5 @@
 import {
+  ABACUS_LAYOUT,
   BEADS_PER_COLUMN,
   CANVAS_HEIGHT,
   CANVAS_WIDTH,
@@ -7,14 +8,25 @@ import {
 } from "./constants.js";
 
 export class CanvasRenderer {
+  constructor() {
+    this.backgroundCanvas = document.createElement("canvas");
+    this.backgroundCanvas.width = CANVAS_WIDTH;
+    this.backgroundCanvas.height = CANVAS_HEIGHT;
+    const backgroundContext = this.backgroundCanvas.getContext("2d");
+    if (!backgroundContext) {
+      throw new Error("A 2D context could not be created for the cached game background.");
+    }
+    this.drawBackground(backgroundContext);
+  }
+
   render(context, elapsedTime = 0, counts = [], options = {}) {
     if (options.clear !== false) {
       context.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
     }
     if (options.drawBackground !== false) {
-      this.drawBackground(context);
+      context.drawImage(this.backgroundCanvas, 0, 0);
     }
-    this.drawAbacus(context, elapsedTime, counts);
+    this.drawAbacus(context, elapsedTime, counts, options.selectedColumn);
   }
 
   drawBackground(context) {
@@ -53,8 +65,8 @@ export class CanvasRenderer {
     }
   }
 
-  drawAbacus(context, elapsedTime, counts) {
-    const frame = { x: 118, y: 66, width: 724, height: 408 };
+  drawAbacus(context, elapsedTime, counts, selectedColumn) {
+    const frame = ABACUS_LAYOUT.frame;
     const glow = 0.12 + Math.sin(elapsedTime / 1800) * 0.025;
 
     context.save();
@@ -74,14 +86,14 @@ export class CanvasRenderer {
     this.roundRect(context, frame.x, frame.y, frame.width, frame.height, 15);
     context.stroke();
 
-    const inner = { x: 144, y: 92, width: 672, height: 356 };
+    const inner = ABACUS_LAYOUT.inner;
     context.fillStyle = "#0d1013";
     this.roundRect(context, inner.x, inner.y, inner.width, inner.height, 8);
     context.fill();
 
     this.drawRail(context, inner.x + 12, 150, inner.width - 24);
     this.drawRail(context, inner.x + 12, 344, inner.width - 24);
-    this.drawBeads(context, inner, elapsedTime, counts);
+    this.drawBeads(context, inner, elapsedTime, counts, selectedColumn);
   }
 
   drawRail(context, x, y, width) {
@@ -105,21 +117,36 @@ export class CanvasRenderer {
     context.restore();
   }
 
-  drawBeads(context, inner, elapsedTime, counts) {
+  drawBeads(context, inner, elapsedTime, counts, selectedColumn) {
     const columnSpacing = inner.width / (COLUMN_COUNT + 1);
     const beadRadius = 19;
-    const rowSpacing = 34;
+    const rowSpacing = ABACUS_LAYOUT.beadSpacing;
 
     for (let column = 0; column < COLUMN_COUNT; column += 1) {
       const x = inner.x + columnSpacing * (column + 1);
       const sway = Math.sin(elapsedTime / 2400 + column * 0.7) * 1.5;
+
+      if (column === selectedColumn) {
+        context.save();
+        context.strokeStyle = "rgba(120, 229, 238, 0.25)";
+        context.shadowColor = COLORS.crystal;
+        context.shadowBlur = 12;
+        this.roundRect(context, x - 29, 181, 58, 174, 8);
+        context.stroke();
+        context.restore();
+      }
 
       const rod = context.createLinearGradient(x - 2, 0, x + 2, 0);
       rod.addColorStop(0, COLORS.crystalShadow);
       rod.addColorStop(0.5, COLORS.crystal);
       rod.addColorStop(1, COLORS.crystalShadow);
       context.fillStyle = rod;
-      context.fillRect(x - 2, 112, 4, 316);
+      context.fillRect(
+        x - 2,
+        ABACUS_LAYOUT.rodTop,
+        4,
+        ABACUS_LAYOUT.rodBottom - ABACUS_LAYOUT.rodTop,
+      );
 
       context.save();
       context.globalAlpha = 0.28;
@@ -132,7 +159,7 @@ export class CanvasRenderer {
       context.restore();
 
       for (let bead = 0; bead < BEADS_PER_COLUMN; bead += 1) {
-        const y = 202 + bead * rowSpacing + sway;
+        const y = ABACUS_LAYOUT.beadStartY + bead * rowSpacing + sway;
         const active = bead >= BEADS_PER_COLUMN - (counts[column] || 0);
         this.drawBead(context, x, y, beadRadius, active);
       }

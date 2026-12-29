@@ -25,20 +25,26 @@ export class MenuScene {
     this.frameId = null;
     this.startedAt = performance.now();
     this.animationEnabled = true;
+    this.active = false;
+    this.motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    this.handleMotionPreferenceChange = () => this.updateLoopState();
+    this.motionPreference.addEventListener("change", this.handleMotionPreferenceChange);
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas);
     this.resize();
   }
 
   start() {
-    if (this.frameId !== null) {
+    if (this.active) {
       return;
     }
+    this.active = true;
     this.startedAt = performance.now();
-    this.frameId = requestAnimationFrame((time) => this.tick(time));
+    this.updateLoopState();
   }
 
   pause() {
+    this.active = false;
     if (this.frameId !== null) {
       cancelAnimationFrame(this.frameId);
       this.frameId = null;
@@ -48,10 +54,27 @@ export class MenuScene {
   stop() {
     this.pause();
     this.resizeObserver.disconnect();
+    this.motionPreference.removeEventListener("change", this.handleMotionPreferenceChange);
   }
 
   setAnimationEnabled(enabled) {
     this.animationEnabled = enabled;
+    this.updateLoopState();
+  }
+
+  updateLoopState() {
+    if (this.active && this.animationEnabled && !this.motionPreference.matches) {
+      if (this.frameId === null) {
+        this.startedAt = performance.now();
+        this.frameId = requestAnimationFrame((time) => this.tick(time));
+      }
+      return;
+    }
+
+    if (this.frameId !== null) {
+      cancelAnimationFrame(this.frameId);
+      this.frameId = null;
+    }
     this.render(performance.now());
   }
 
@@ -75,6 +98,11 @@ export class MenuScene {
   }
 
   tick(time) {
+    this.frameId = null;
+    if (!this.active || !this.animationEnabled || this.motionPreference.matches) {
+      this.render(time);
+      return;
+    }
     this.render(time);
     this.frameId = requestAnimationFrame((nextTime) => this.tick(nextTime));
   }
