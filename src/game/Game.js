@@ -9,6 +9,7 @@ export class Game {
       !gameState
       || typeof gameState.getSnapshot !== "function"
       || typeof gameState.subscribe !== "function"
+      || typeof gameState.beginTrial !== "function"
       || !gameState.abacus
     ) {
       throw new TypeError("Game requires a shared GameState with an abacus assembly.");
@@ -156,9 +157,7 @@ export class Game {
   }
 
   start() {
-    if (this.active) {
-      return;
-    }
+    this.state.beginTrial();
     this.active = true;
     this.updateLoopState();
     this.render(0, 0);
@@ -197,6 +196,7 @@ export class Game {
   restart() {
     this.manualPaused = false;
     this.state.restartLevel();
+    this.state.beginTrial();
     this.snapshot = this.state.getSnapshot();
     this.updateLoopState();
   }
@@ -220,10 +220,15 @@ export class Game {
   }
 
   updateLoopState() {
+    const completionAnimationActive = this.snapshot.status === "complete"
+      && this.isAnimationAllowed()
+      && this.completionStartedAt !== null
+      && this.elapsedTime * 1000 - this.completionStartedAt < 1800;
     if (
       !this.active
       || this.manualPaused
       || this.snapshot.status === "timeup"
+      || (this.snapshot.status === "complete" && !completionAnimationActive)
     ) {
       this.loop.pause();
       this.render(0, 0);
@@ -245,6 +250,15 @@ export class Game {
     this.snapshot = this.state.getSnapshot();
     if (this.isAnimationAllowed()) {
       this.elapsedTime += deltaTime;
+    }
+    if (this.snapshot.status === "complete") {
+      if (
+        !this.isAnimationAllowed()
+        || this.completionStartedAt === null
+        || this.elapsedTime * 1000 - this.completionStartedAt >= 1800
+      ) {
+        this.loop.pause();
+      }
     }
   }
 

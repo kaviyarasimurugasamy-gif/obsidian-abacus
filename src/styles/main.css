@@ -2815,8 +2815,10 @@ html.reduce-motion *::after {
   display: grid;
   align-content: center;
   justify-items: center;
-  gap: 12px;
+  gap: clamp(7px, 1.5vw, 12px);
   padding: 26px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   background: rgba(5, 7, 9, 0.76);
   backdrop-filter: blur(7px);
   text-align: center;
@@ -2846,11 +2848,39 @@ html.reduce-motion *::after {
   font-weight: 400;
 }
 
-.game-state-overlay > span:last-child {
-  max-width: 340px;
+.game-state-overlay__message {
+  max-width: 390px;
+  margin: 0;
   color: #aaa9a5;
   font-size: 13px;
   line-height: 1.65;
+}
+
+.game-state-overlay__actions {
+  display: flex;
+  width: min(100%, 520px);
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 3px;
+}
+
+.game-state-overlay__actions > .button {
+  min-height: 40px;
+  flex: 1 1 132px;
+  justify-content: center;
+  padding-right: 12px;
+  padding-left: 12px;
+  font-size: 9px;
+}
+
+.game-state-overlay__actions > .button[hidden] {
+  display: none;
+}
+
+.game-state-overlay.is-paused .game-state-overlay__sigil {
+  border-color: rgba(120, 229, 238, 0.52);
+  box-shadow: 0 0 25px rgba(120, 229, 238, 0.2);
 }
 
 .game-state-overlay.is-timeup .game-state-overlay__sigil {
@@ -2912,6 +2942,43 @@ html.reduce-motion *::after {
 }
 
 @media (max-width: 600px) {
+  .game-state-overlay {
+    gap: 6px;
+    padding: 9px;
+  }
+
+  .game-state-overlay__sigil {
+    width: 32px;
+    height: 32px;
+    font-size: 17px;
+  }
+
+  .game-state-overlay > strong {
+    font-size: clamp(18px, 5vw, 25px);
+  }
+
+  .game-state-overlay__message {
+    font-size: 10px;
+    line-height: 1.45;
+  }
+
+  .game-state-overlay__score {
+    padding: 6px 8px;
+    font-size: 7px;
+  }
+
+  .game-state-overlay__actions {
+    gap: 5px;
+  }
+
+  .game-state-overlay__actions > .button {
+    min-height: 34px;
+    flex-basis: 42%;
+    padding-right: 6px;
+    padding-left: 6px;
+    font-size: 8px;
+  }
+
   .game-hud {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
     gap: 13px;

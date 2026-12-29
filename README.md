@@ -51,6 +51,8 @@ In a trial, each of the seven rods holds zero to five individually identified un
 
 Level two is a sequential node puzzle: activate Rim Array (target 6), Cleavage Span (target 9), then Blackglass Vault (target 8). Each node must match its own column targets and subtotal before it can be sealed; the solved rods lock as the player travels onward. The overall 23-point target is independently verified across all seven rods before the vault victory and level-completion progress are saved.
 
+The playfield has explicit active, paused, victory, and game-over result states. Pause holds the trial timer, shadow, and hazards; the overlay offers resume, restart, and level selection. Victory and timeout results show the run score and personal best with retry and level navigation, and the level-one victory can continue directly into level two. Leaving the play screen pauses both gameplay loops.
+
 The reusable game engine uses a fixed 60 Hz simulation step with capped frame deltas, a centralized observable game state, device-pixel-ratio-aware resizing, and shared pointer hit tests. Each bead has a stable ID, configured numeric value, column and rail association, and bounded animated position. Puzzle configurations define both the overall target and each rod's target sum; live indicators mark correct and incorrect columns. A trial completes only when every column target matches. Captured Pointer Events drag beads with snapping and overlap-safe bounds; arrow-key selection and Enter/Space operate on the same weighted gameplay state.
 
 The main-menu explorer moves smoothly with the arrow keys or WASD, idles with subtle breathing and lantern animation, and collides with quarry rocks and world boundaries. Smaller screens provide hold-to-move directional controls.

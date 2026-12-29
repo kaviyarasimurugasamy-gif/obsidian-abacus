@@ -255,11 +255,26 @@
           <div class="canvas-frame">
             <div class="stage-label stage-label--left"><span aria-hidden="true">◇</span> <span id="stage-environment-label">THE FORGOTTEN QUARRY / 07 RODS</span></div>
             <div class="stage-label stage-label--right"><span id="stage-risk-label">35 CRYSTALS</span> <span aria-hidden="true">◇</span></div>
-            <div class="game-state-overlay" id="game-state-overlay" hidden aria-hidden="true">
+            <div
+              class="game-state-overlay"
+              id="game-state-overlay"
+              role="region"
+              aria-label="Trial state and actions"
+              aria-live="polite"
+              aria-atomic="true"
+              hidden
+              aria-hidden="true"
+              inert
+            >
               <span class="game-state-overlay__sigil" id="game-overlay-sigil" aria-hidden="true">Ⅱ</span>
               <strong id="game-overlay-title">Trial paused</strong>
-              <span id="game-overlay-message">The countdown is held. Resume when you are ready.</span>
+              <p class="game-state-overlay__message" id="game-overlay-message">The countdown is held. Resume when you are ready.</p>
               <span class="game-state-overlay__score" id="game-overlay-score" hidden></span>
+              <div class="game-state-overlay__actions">
+                <button class="button button-primary" type="button" id="game-overlay-primary" data-overlay-action="resume" hidden>Resume trial</button>
+                <button class="button button-secondary" type="button" id="game-overlay-secondary" data-overlay-action="restart" hidden>Restart trial</button>
+                <button class="button button-quiet" type="button" id="game-overlay-tertiary" data-overlay-action="levels" hidden>Level select</button>
+              </div>
             </div>
             <canvas
               id="game-canvas"

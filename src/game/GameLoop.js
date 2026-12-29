@@ -68,6 +68,9 @@ export class GameLoop {
     let updateCount = 0;
     while (this.running && this.accumulator >= this.fixedStep && updateCount < this.maxSteps) {
       this.update(this.fixedStep);
+      if (!this.running) {
+        return;
+      }
       this.accumulator -= this.fixedStep;
       updateCount += 1;
     }

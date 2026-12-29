@@ -118,6 +118,15 @@ export class GameState {
     return () => this.listeners.delete(listener);
   }
 
+  beginTrial() {
+    if (this.status !== "ready") {
+      return false;
+    }
+    this.status = "playing";
+    this.emit("trialStarted");
+    return true;
+  }
+
   getSnapshot() {
     const levelPuzzle = this.levels[this.level];
     const stages = this.levelStages[this.level];

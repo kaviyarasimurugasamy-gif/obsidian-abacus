@@ -130,6 +130,9 @@ const gameHud = {
   overlayTitle: document.querySelector("#game-overlay-title"),
   overlayMessage: document.querySelector("#game-overlay-message"),
   overlayScore: document.querySelector("#game-overlay-score"),
+  overlayPrimary: document.querySelector("#game-overlay-primary"),
+  overlaySecondary: document.querySelector("#game-overlay-secondary"),
+  overlayTertiary: document.querySelector("#game-overlay-tertiary"),
 };
 const lessonGuide = document.querySelector("#lesson-guide");
 const lessonStepCount = document.querySelector("#lesson-step-count");
@@ -160,6 +163,7 @@ let activeScreen = screens.get("home");
 let activeGuideKey = null;
 let depthsScene = null;
 let lastShadowSoundState = null;
+let lastOverlayMode = "playing";
 const screenEffectTimers = new Map();
 
 function saveStoredValue(key, value, statusElement) {
@@ -582,9 +586,15 @@ function updateGameHud(board) {
     lessonHintToggle.textContent = "Need a hint?";
   }
   const ledgerUnlocked = board.level === 1 && board.progress.level1Complete;
-  const hasCompleted = completed || paused || timeExpired;
-  gameHud.overlay.hidden = !hasCompleted;
-  gameHud.overlay.setAttribute("aria-hidden", String(!hasCompleted));
+  const overlayMode = paused
+    ? "paused"
+    : timeExpired ? "gameover" : completed ? "victory" : "playing";
+  const hasOverlay = overlayMode !== "playing";
+  gameHud.overlay.hidden = !hasOverlay;
+  gameHud.overlay.inert = !hasOverlay;
+  gameHud.overlay.dataset.state = overlayMode;
+  gameHud.overlay.setAttribute("aria-hidden", String(!hasOverlay));
+  gameHud.overlay.classList.toggle("is-paused", paused);
   gameHud.overlay.classList.toggle("is-timeup", timeExpired);
   gameHud.overlay.classList.toggle("is-complete", completed);
   gameHud.overlaySigil.textContent = paused ? "Ⅱ" : timeExpired ? "!" : "✦";
@@ -598,20 +608,71 @@ function updateGameHud(board) {
           ? "The Shattered Depths are secured"
           : "The trial is complete";
   gameHud.overlayMessage.textContent = paused
-    ? "The countdown is held. Resume when you are ready."
+    ? "The countdown, shadow, and cleavage cycles are held. Resume when you are ready."
     : timeExpired
       ? board.level === 2
-        ? "The shadow has replayed your path. Restart and keep moving to evade its echo."
-        : "This attempt is over. Restart the trial to begin again."
+        ? "The echo has claimed this attempt. Retry with a fresh timer or return to level select."
+        : "The countdown has ended. Retry with a fresh timer or return to level select."
       : ledgerUnlocked
-        ? "Every rod is balanced. Level two is unlocked and your ledger is saved."
+        ? "Every rod is balanced. Level two is unlocked; continue into the Shattered Depths or replay this trial."
         : completed && board.level === 2
-          ? "All three outposts are balanced. The shadow recedes from the Blackglass Vault."
+          ? `All three node targets balance to ${board.overallTarget}. The shadow recedes from the Blackglass Vault.`
           : "Every target is balanced. Restart to practice this trial again.";
-  gameHud.overlayScore.hidden = !completed;
-  if (completed) {
+  const overlayActions = overlayMode === "paused"
+    ? [
+      { action: "resume", label: "Resume trial" },
+      { action: "restart", label: "Restart trial" },
+      { action: "levels", label: "Level select" },
+    ]
+    : overlayMode === "gameover"
+      ? [
+        { action: "restart", label: "Retry trial" },
+        { action: "levels", label: "Level select" },
+      ]
+      : overlayMode === "victory" && board.level === 1
+        ? ledgerUnlocked
+          ? [
+            { action: "next", label: "Enter level II" },
+            { action: "restart", label: "Replay level I" },
+            { action: "levels", label: "Level select" },
+          ]
+          : [
+            { action: "restart", label: "Replay level I" },
+            { action: "levels", label: "Level select" },
+          ]
+        : overlayMode === "victory"
+          ? [
+            { action: "restart", label: "Replay level II" },
+            { action: "levels", label: "Level select" },
+          ]
+          : [];
+  [
+    gameHud.overlayPrimary,
+    gameHud.overlaySecondary,
+    gameHud.overlayTertiary,
+  ].forEach((button, index) => {
+    const action = overlayActions[index];
+    button.hidden = !action;
+    if (action) {
+      button.dataset.overlayAction = action.action;
+      button.textContent = action.label;
+    }
+  });
+  gameHud.overlayScore.hidden = !hasOverlay;
+  if (hasOverlay) {
     const scoreKey = `level${board.level}Best`;
-    gameHud.overlayScore.textContent = `FINAL ${formatScore(board.score)}  ·  PERSONAL BEST ${formatScore(bestScores[scoreKey])}`;
+    const scoreLabel = paused ? "CURRENT" : "FINAL";
+    gameHud.overlayScore.textContent = `${scoreLabel} SCORE ${formatScore(board.score)}  ·  PERSONAL BEST ${formatScore(bestScores[scoreKey])}`;
+  }
+  if (overlayMode !== lastOverlayMode) {
+    if (overlayMode === "playing") {
+      if (!gameHud.pause.disabled) {
+        gameHud.pause.focus({ preventScroll: true });
+      }
+    } else {
+      gameHud.overlayPrimary.focus({ preventScroll: true });
+    }
+    lastOverlayMode = overlayMode;
   }
   gamePanel.classList.toggle("is-paused", paused);
   gamePanel.classList.toggle("game-panel--calm", board.level === 1);
@@ -934,7 +995,69 @@ function startLevel(levelNumber) {
   } else {
     depthsScene.pause();
   }
-  navigateTo("play");
+  if (activeScreen === screens.get("play")) {
+    game.start();
+  } else {
+    navigateTo("play");
+  }
+}
+
+function setTrialPaused(paused) {
+  if (!game.setPaused(paused)) {
+    return false;
+  }
+  const board = gameState.getSnapshot();
+  if (paused || board.level !== 2) {
+    depthsScene.pause();
+  } else {
+    depthsScene.start();
+  }
+  audio.setScene(paused ? "paused" : board.level === 2 ? "depths" : "quarry");
+  updateGameHud(board);
+  gameFeedback.textContent = paused
+    ? "Trial paused. The countdown and hazards are held."
+    : "Trial resumed. Keep an eye on the countdown.";
+  audio.playCue(paused ? 200 : 560, 0.1);
+  return true;
+}
+
+function restartTrial() {
+  game.restart();
+  depthsScene.reset();
+  const board = gameState.getSnapshot();
+  if (board.level === 2) {
+    depthsScene.start();
+  }
+  audio.setScene(board.level === 2 ? "depths" : "quarry");
+  updateGameHud(board);
+  gameFeedback.textContent = board.isGuided
+    ? board.stageInstruction
+    : `Trial restarted. Set the crystals to ${board.target}.`;
+  gameHud.pause.focus({ preventScroll: true });
+  audio.playCue(340, 0.12);
+}
+
+function handleOverlayAction(event) {
+  const button = event.target.closest("[data-overlay-action]");
+  if (!button || button.hidden) {
+    return;
+  }
+  switch (button.dataset.overlayAction) {
+    case "resume":
+      setTrialPaused(false);
+      break;
+    case "restart":
+      restartTrial();
+      break;
+    case "next":
+      startLevel(2);
+      break;
+    case "levels":
+      navigateTo("levels");
+      break;
+    default:
+      throw new Error(`Unknown trial overlay action "${button.dataset.overlayAction}".`);
+  }
 }
 
 function checkAnswer() {
@@ -1085,34 +1208,12 @@ lessonHintToggle.addEventListener("click", () => {
   lessonHintToggle.textContent = isExpanded ? "Need a hint?" : "Hide hint";
 });
 gameHud.pause.addEventListener("click", () => {
-  const shouldPause = !game.isPaused;
-  if (!game.setPaused(shouldPause)) {
-    return;
-  }
-  if (shouldPause) {
-    depthsScene.pause();
-  } else if (gameState.getSnapshot().level === 2) {
-    depthsScene.start();
-  }
-  audio.setScene(shouldPause
-    ? "paused"
-    : gameState.getSnapshot().level === 2 ? "depths" : "quarry");
-  updateGameHud(gameState.getSnapshot());
-  gameFeedback.textContent = shouldPause
-    ? "Trial paused. The countdown will resume with the board."
-    : "Trial resumed. Keep an eye on the countdown.";
-  audio.playCue(shouldPause ? 200 : 560, 0.1);
+  setTrialPaused(!game.isPaused);
 });
 gameHud.restart.addEventListener("click", () => {
-  game.restart();
-  depthsScene.reset();
-  audio.setScene(gameState.getSnapshot().level === 2 ? "depths" : "quarry");
-  if (gameState.getSnapshot().level === 2) {
-    depthsScene.start();
-  }
-  gameFeedback.textContent = `Trial restarted. Set the crystals to ${gameState.getSnapshot().target}.`;
-  audio.playCue(340, 0.12);
+  restartTrial();
 });
+gameHud.overlay.addEventListener("click", handleOverlayAction);
 gameHud.sound.addEventListener("click", () => {
   settings.muted = !settings.muted;
   audio.setVolume(settings.muted ? 0 : settings.volume / 100);
