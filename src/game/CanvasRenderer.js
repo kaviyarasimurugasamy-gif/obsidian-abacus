@@ -53,6 +53,7 @@ export class CanvasRenderer {
       };
     });
     this.calmAshParticles = this.ashParticles.slice(0, 6);
+    this.feedbackParticles = [];
     this.drawBackground(backgroundContext);
     this.drawBackground(calmBackgroundContext, { calm: true });
     this.drawDepthsBackground(depthsBackgroundContext);
@@ -72,8 +73,81 @@ export class CanvasRenderer {
       this.drawAtmosphere(context, elapsedTime, options.environment);
     }
     this.drawAbacus(context, elapsedTime, counts, options);
+    this.drawFeedbackParticles(context);
     if (options.isTrialComplete) {
       this.drawCompletionBurst(context, options.completionElapsed);
+    }
+  }
+
+  spawnCrystalSparks(assembly, columnIndex) {
+    if (
+      !assembly
+      || !Array.isArray(assembly.columns)
+      || !Array.isArray(assembly.beads)
+      || !Number.isInteger(columnIndex)
+      || !assembly.columns[columnIndex]
+    ) {
+      throw new TypeError("Crystal sparks require a valid abacus assembly column.");
+    }
+
+    const columnBeads = assembly.beads.filter((bead) => bead.columnIndex === columnIndex);
+    const activeBead = [...columnBeads].reverse().find((bead) => bead.active);
+    const origin = activeBead ?? columnBeads[columnBeads.length - 1];
+    const x = assembly.columns[columnIndex].x;
+    const y = origin?.position.y ?? ABACUS_LAYOUT.upperRailY;
+    const now = performance.now();
+    for (let index = 0; index < 8; index += 1) {
+      const angle = (Math.PI * 2 * index) / 8 + (Math.random() - 0.5) * 0.38;
+      const speed = 26 + Math.random() * 52;
+      const life = 0.28 + Math.random() * 0.24;
+      this.feedbackParticles.push({
+        x,
+        y,
+        velocityX: Math.cos(angle) * speed,
+        velocityY: Math.sin(angle) * speed - 14,
+        bornAt: now,
+        life,
+        size: 1 + Math.random() * 1.8,
+        color: index % 3 === 0 ? "#fff0c8" : index % 2 === 0 ? "#78e5ee" : "#f3bd69",
+      });
+    }
+    if (this.feedbackParticles.length > 72) {
+      this.feedbackParticles.splice(0, this.feedbackParticles.length - 72);
+    }
+  }
+
+  clearFeedbackParticles() {
+    this.feedbackParticles = [];
+  }
+
+  drawFeedbackParticles(context) {
+    if (this.feedbackParticles.length === 0) {
+      return;
+    }
+    const now = performance.now();
+    this.feedbackParticles = this.feedbackParticles.filter(
+      (particle) => (now - particle.bornAt) / 1000 < particle.life,
+    );
+    for (const particle of this.feedbackParticles) {
+      const age = (now - particle.bornAt) / 1000;
+      const fade = 1 - age / particle.life;
+      const x = particle.x + particle.velocityX * age;
+      const y = particle.y + particle.velocityY * age + 22 * age * age;
+      context.save();
+      context.globalAlpha = fade;
+      context.strokeStyle = particle.color;
+      context.fillStyle = particle.color;
+      context.lineWidth = particle.size;
+      context.shadowColor = particle.color;
+      context.shadowBlur = 7 * fade;
+      context.beginPath();
+      context.moveTo(x, y);
+      context.lineTo(x - particle.velocityX * 0.045, y - particle.velocityY * 0.045);
+      context.stroke();
+      context.beginPath();
+      context.arc(x, y, particle.size * 0.55, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
     }
   }
 

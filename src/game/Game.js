@@ -105,7 +105,15 @@ export class Game {
     }
     this.unsubscribe = this.state.subscribe((snapshot, reason) => {
       const previousStatus = this.snapshot.status;
+      const previousSnapshot = this.snapshot;
       this.snapshot = snapshot;
+      if (reason === "boardChanged" && this.isAnimationAllowed()) {
+        snapshot.columnSums.forEach((sum, column) => {
+          if (sum !== previousSnapshot.columnSums[column]) {
+            this.renderer.spawnCrystalSparks(snapshot.assembly, column);
+          }
+        });
+      }
       if (snapshot.status === "complete" && previousStatus !== "complete") {
         this.completionStartedAt = this.elapsedTime * 1000;
       } else if (snapshot.status !== "complete") {
@@ -130,12 +138,13 @@ export class Game {
       } else {
         this.input.syncFocusedColumn(snapshot.selectedColumn);
       }
-      this.onStateChange(snapshot, reason);
+      this.onStateChange(snapshot, reason, previousSnapshot);
       this.render(0, 0);
     });
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.handleMotionPreferenceChange = () => {
       if (!this.isAnimationAllowed()) {
+        this.renderer.clearFeedbackParticles();
         this.state.finishAnimations();
         this.snapshot = this.state.getSnapshot();
       }
@@ -203,6 +212,7 @@ export class Game {
   setAnimationEnabled(enabled) {
     this.animationEnabled = enabled;
     if (!this.isAnimationAllowed()) {
+      this.renderer.clearFeedbackParticles();
       this.state.finishAnimations();
       this.snapshot = this.state.getSnapshot();
     }

@@ -159,6 +159,8 @@ const menuScene = new MenuScene(menuCanvas);
 let activeScreen = screens.get("home");
 let activeGuideKey = null;
 let depthsScene = null;
+let lastShadowSoundState = null;
+const screenEffectTimers = new Map();
 
 function saveStoredValue(key, value, statusElement) {
   try {
@@ -174,6 +176,29 @@ function saveStoredValue(key, value, statusElement) {
     }
     return false;
   }
+}
+
+function triggerScreenEffect(effect) {
+  if (
+    settings.reduceMotion
+    || window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    return;
+  }
+  const className = effect === "victory" ? "is-victorious" : "is-impacting";
+  const duration = effect === "victory" ? 1250 : 360;
+  const existingTimer = screenEffectTimers.get(className);
+  if (existingTimer !== undefined) {
+    window.clearTimeout(existingTimer);
+  }
+  gamePanel.classList.remove(className);
+  void gamePanel.offsetWidth;
+  gamePanel.classList.add(className);
+  const timer = window.setTimeout(() => {
+    gamePanel.classList.remove(className);
+    screenEffectTimers.delete(className);
+  }, duration);
+  screenEffectTimers.set(className, timer);
 }
 
 function saveBestScore(board) {
@@ -440,6 +465,14 @@ function handleDepthShadowUpdate({
   if (!message) {
     throw new Error(`Unknown Shattered Depths shadow state "${warningState}".`);
   }
+  if (warningState !== lastShadowSoundState) {
+    if (warningState === "near") {
+      audio.playShadowWarning();
+    } else if (warningState === "claimed") {
+      triggerScreenEffect("impact");
+    }
+    lastShadowSoundState = warningState;
+  }
   const safeProximity = Math.min(100, Math.max(0, Math.round(proximity)));
   depthsShadowFill.style.width = `${safeProximity}%`;
   depthsRoute.style.setProperty("--shadow-progress", `${safeProximity}%`);
@@ -471,6 +504,14 @@ function handleDepthHazardUpdate({ index, label, state, remainingSeconds }) {
   const message = messages[state];
   if (!message) {
     throw new Error(`Unknown cleavage hazard state "${state}".`);
+  }
+  if (crossing.dataset.state !== state) {
+    if (state === "warning") {
+      audio.playHazardWarning();
+    } else if (state === "shattered") {
+      audio.playCrystalShatter();
+      triggerScreenEffect("impact");
+    }
   }
   crossing.dataset.state = state;
   depthsHazardStatus.textContent = message;
@@ -685,7 +726,7 @@ function buildRodControls() {
 
 buildDepthsRoute();
 
-function handleBoardChange(board, reason) {
+function handleBoardChange(board, reason, previousBoard) {
   currentValue.textContent = String(board.total).padStart(2, "0");
   updatePuzzlePresentation(board);
   updateGameHud(board);
@@ -700,10 +741,23 @@ function handleBoardChange(board, reason) {
     gameFeedback.textContent = board.level === 2
       ? "The shadow closes the route. Restart and break away from its recorded path."
       : "Time is up. Restart the trial to try again.";
-    audio.playCue(150, 0.32);
+    if (board.level === 2) {
+      audio.playShadowCatch();
+    } else {
+      audio.playIncorrect();
+    }
     return;
   }
   if (reason === "boardChanged") {
+    const changedColumn = previousBoard
+      ? board.columnSums.findIndex((sum, column) => sum !== previousBoard.columnSums[column])
+      : -1;
+    if (changedColumn >= 0) {
+      const direction = Math.sign(
+        board.columnSums[changedColumn] - previousBoard.columnSums[changedColumn],
+      );
+      audio.playBeadSlide(board.columnSums[changedColumn], direction);
+    }
     if (board.isComplete && board.isGuided) {
       gameFeedback.textContent = board.stageIndex === board.stageCount - 1
         ? "All seven rods are balanced. Check the sum to unseal the quarry ledger."
@@ -717,15 +771,14 @@ function handleBoardChange(board, reason) {
         ? "Every column matches its target. Check the sum to seal the trial."
         : `Current sum: ${board.total}. Target: ${board.target}.`;
     }
-    audio.playCue(280 + board.total * 14, 0.075);
   } else if (reason === "stageAdvanced") {
     gameFeedback.textContent = `Lesson ${board.stageIndex} complete. ${board.stageTitle}: ${board.stageInstruction}`;
-    audio.playCue(650, 0.15);
+    audio.playNodeSeal();
   } else if (reason === "nodeAdvanced") {
     gameFeedback.textContent = board.status === "complete"
       ? "Every node is sealed. The Blackglass Vault is secured."
       : `Node ${board.completedNodeCount} sealed. Travel to ${board.nodeName} to activate the next target.`;
-    audio.playCue(650, 0.18);
+    audio.playNodeSeal();
   } else if (reason === "stationChanged") {
     const station = LEVELS[2].stations[board.playerStationIndex];
     gameFeedback.textContent = board.canWorkCurrentNode
@@ -748,13 +801,13 @@ depthsScene = new DepthsScene(depthsCanvas, depthsDirectionControls, {
     if (penaltySeconds > 0 && !gameState.applyHazardPenalty(penaltySeconds)) {
       return;
     }
+    triggerScreenEffect("impact");
     const timeExpired = gameState.getSnapshot().status === "timeup";
     gameFeedback.textContent = timeExpired
       ? `${label} shattered the route. Restart the trial to try again.`
       : protectedFromStackedHit
         ? `${label} shattered beneath you. You were forced to a safe ledge; your recent collision protected you from another time penalty.`
         : `${label} shattered beneath you. You were forced to a safe ledge; ${penaltySeconds} seconds lost.`;
-    audio.playCue(175, 0.24);
   },
   onHazardUpdate: handleDepthHazardUpdate,
   onCollision: ({ penaltySeconds }) => {
@@ -764,7 +817,8 @@ depthsScene = new DepthsScene(depthsCanvas, depthsDirectionControls, {
     gameFeedback.textContent = gameState.getSnapshot().status === "timeup"
       ? "The shadow closes the route after the collision. Restart to try again."
       : `The shadow caught your echo. ${penaltySeconds} seconds lost; move clear.`;
-    audio.playCue(130, 0.28);
+    audio.playShadowCatch();
+    triggerScreenEffect("impact");
   },
   onShadowUpdate: handleDepthShadowUpdate,
   onStationChange: (stationIndex) => {
@@ -788,6 +842,14 @@ function navigateTo(screenName) {
     return;
   }
 
+  audio.unlock();
+  audio.setScene(
+    screenName === "play"
+      ? game.isPaused
+        ? "paused"
+        : gameState.getSnapshot().level === 2 ? "depths" : "quarry"
+      : "menu",
+  );
   const previousScreen = activeScreen;
   activeScreen = nextScreen;
   nextScreen.hidden = false;
@@ -801,7 +863,9 @@ function navigateTo(screenName) {
   }
   if (nextScreen === screens.get("play")) {
     game.start();
-    if (gameState.getSnapshot().level === 2) {
+    if (game.isPaused) {
+      depthsScene.pause();
+    } else if (gameState.getSnapshot().level === 2) {
       depthsScene.start();
     } else {
       depthsScene.pause();
@@ -855,6 +919,8 @@ function startLevel(levelNumber) {
     return;
   }
 
+  audio.unlock();
+  audio.setScene(levelNumber === 2 ? "depths" : "quarry");
   depthsScene.reset();
   game.setPaused(false);
   const board = gameState.getSnapshot();
@@ -912,7 +978,7 @@ function checkAnswer() {
         ? "The overall sum is right, but"
         : `Overall sum ${board.total} / ${board.target};`;
     gameFeedback.textContent = `${totalMessage} ${rodMessage} Adjust the highlighted rods and try again.`;
-    audio.playCue(190, 0.16);
+    audio.playIncorrect();
     return;
   }
 
@@ -950,7 +1016,9 @@ function checkAnswer() {
       : ` Final score ${formatScore(board.score)}. Personal best: ${formatScore(scoreRecord.bestScore)}.`
     : ` Final score ${formatScore(board.score)}; the personal best could not be saved.`;
   gameFeedback.textContent = `${completionMessage}${scoreMessage}`;
-  audio.playCue(740, 0.22);
+  audio.setScene("victory");
+  audio.playVictory();
+  triggerScreenEffect("victory");
 }
 
 function updateSettings() {
@@ -1008,7 +1076,6 @@ rodControls.addEventListener("click", (event) => {
 resetBoardButton.addEventListener("click", () => {
   gameState.clearBoard();
   gameFeedback.textContent = `Board cleared. Set the crystals to ${gameState.getSnapshot().target}.`;
-  audio.playCue(330, 0.1);
 });
 checkAnswerButton.addEventListener("click", checkAnswer);
 lessonHintToggle.addEventListener("click", () => {
@@ -1027,6 +1094,9 @@ gameHud.pause.addEventListener("click", () => {
   } else if (gameState.getSnapshot().level === 2) {
     depthsScene.start();
   }
+  audio.setScene(shouldPause
+    ? "paused"
+    : gameState.getSnapshot().level === 2 ? "depths" : "quarry");
   updateGameHud(gameState.getSnapshot());
   gameFeedback.textContent = shouldPause
     ? "Trial paused. The countdown will resume with the board."
@@ -1036,6 +1106,7 @@ gameHud.pause.addEventListener("click", () => {
 gameHud.restart.addEventListener("click", () => {
   game.restart();
   depthsScene.reset();
+  audio.setScene(gameState.getSnapshot().level === 2 ? "depths" : "quarry");
   if (gameState.getSnapshot().level === 2) {
     depthsScene.start();
   }
@@ -1048,6 +1119,7 @@ gameHud.sound.addEventListener("click", () => {
   updateGameHud(gameState.getSnapshot());
   saveStoredValue(STORAGE_KEYS.settings, settings, settingsStatus);
   if (!settings.muted) {
+    audio.unlock();
     audio.playCue(580, 0.1);
   }
 });
