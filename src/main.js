@@ -94,6 +94,7 @@ const stageRiskLabel = document.querySelector("#stage-risk-label");
 const depthsRoute = document.querySelector("#depths-route");
 const depthsMap = document.querySelector(".depths-map");
 const depthsRouteStations = document.querySelector("#depths-route-stations");
+const depthsCrossingElements = [];
 const depthsCanvas = document.querySelector("#depths-canvas");
 const depthsDirectionControls = document.querySelector("#depths-direction-controls");
 const depthsCurrentSite = document.querySelector("#depths-current-site");
@@ -102,6 +103,7 @@ const depthsShadowStatus = document.querySelector("#depths-shadow-status");
 const depthsShadowTrack = document.querySelector("#depths-shadow-track");
 const depthsShadowFill = document.querySelector("#depths-shadow-fill");
 const depthsWarning = document.querySelector("#depths-warning");
+const depthsHazardStatus = document.querySelector("#depths-hazard-status");
 const gameHud = {
   level: document.querySelector("#hud-level-name"),
   state: document.querySelector("#hud-run-state"),
@@ -287,6 +289,7 @@ function buildDepthsRoute() {
       const cleavage = document.createElement("b");
       crossing.append(bridge, cleavage);
       depthsRouteStations.append(crossing);
+      depthsCrossingElements.push(crossing);
     }
 
     const station = stations[index];
@@ -396,12 +399,40 @@ function handleDepthShadowUpdate({
   depthsMap.classList.toggle("is-colliding", warningState === "caught");
 }
 
+function handleDepthHazardUpdate({ index, label, state, remainingSeconds }) {
+  const crossing = depthsCrossingElements[index];
+  if (!crossing) {
+    throw new RangeError(`Shattered Depths cleavage plane ${index} is not configured.`);
+  }
+  const messages = {
+    stable: `${label} is stable. Watch for warning cracks.`,
+    warning: `${label} fractures in ${remainingSeconds} ${remainingSeconds === 1 ? "second" : "seconds"}. Move clear of the glowing crack.`,
+    shattered: `${label} has shattered. Stay clear until it cools.`,
+    cooling: `${label} is cooling. The crossing is safe again.`,
+  };
+  const message = messages[state];
+  if (!message) {
+    throw new Error(`Unknown cleavage hazard state "${state}".`);
+  }
+  crossing.dataset.state = state;
+  depthsHazardStatus.textContent = message;
+  depthsMap.classList.toggle(
+    "is-cleavage-warning",
+    depthsCrossingElements.some((element) => element.dataset.state === "warning"),
+  );
+  depthsMap.classList.toggle(
+    "is-cleavage-active",
+    depthsCrossingElements.some((element) => element.dataset.state === "shattered"),
+  );
+}
+
 function updateGameHud(board) {
   const paused = game.isPaused;
   const timeExpired = board.status === "timeup";
   const completed = board.status === "complete";
   const controlsLocked = paused || timeExpired || completed;
   const depthsControlsLocked = board.level !== 2 || controlsLocked;
+  depthsMap.classList.toggle("is-paused", controlsLocked);
   const progressRatio = board.timeLimitSeconds > 0
     ? Math.max(0, Math.min(1, board.timeRemaining / board.timeLimitSeconds))
     : 0;
@@ -629,6 +660,19 @@ function handleBoardChange(board, reason) {
 const game = new Game(canvas, gameState, handleBoardChange);
 depthsScene = new DepthsScene(depthsCanvas, depthsDirectionControls, {
   stations: LEVELS[2].stations,
+  onHazardCollision: ({ label, penaltySeconds, protectedFromStackedHit }) => {
+    if (penaltySeconds > 0 && !gameState.applyHazardPenalty(penaltySeconds)) {
+      return;
+    }
+    const timeExpired = gameState.getSnapshot().status === "timeup";
+    gameFeedback.textContent = timeExpired
+      ? `${label} shattered the route. Restart the trial to try again.`
+      : protectedFromStackedHit
+        ? `${label} shattered beneath you. You were forced to a safe ledge; your recent collision protected you from another time penalty.`
+        : `${label} shattered beneath you. You were forced to a safe ledge; ${penaltySeconds} seconds lost.`;
+    audio.playCue(175, 0.24);
+  },
+  onHazardUpdate: handleDepthHazardUpdate,
   onCollision: ({ penaltySeconds }) => {
     if (!gameState.applyHazardPenalty(penaltySeconds)) {
       return;

@@ -3352,6 +3352,36 @@ html.reduce-motion *::after {
   transform: rotate(45deg);
 }
 
+.depths-route__crossing[data-state="warning"] b {
+  border-color: #ffe0a2;
+  animation: cleavage-beacon 420ms ease-in-out infinite alternate;
+  box-shadow: 0 0 13px rgba(255, 184, 96, 0.95);
+}
+
+.depths-map.is-paused .depths-route__crossing[data-state="warning"] b {
+  animation-play-state: paused;
+}
+
+.depths-route__crossing[data-state="shattered"] b {
+  border-color: #fff0ce;
+  background: #ff6b4c;
+  box-shadow: 0 0 16px rgba(255, 93, 66, 0.95);
+  transform: rotate(45deg) scale(1.35);
+}
+
+.depths-route__crossing[data-state="cooling"] b {
+  border-color: #968c91;
+  background: #28252c;
+  box-shadow: none;
+}
+
+@keyframes cleavage-beacon {
+  to {
+    opacity: 0.4;
+    transform: rotate(45deg) scale(1.35);
+  }
+}
+
 .depths-shadow {
   display: grid;
   gap: 7px;
@@ -3624,9 +3654,38 @@ html.reduce-motion *::after {
   color: #ff6c61;
 }
 
+.depths-hazard-status {
+  grid-column: 1 / -1;
+  min-height: 12px;
+  margin: 0;
+  color: #a68f82;
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.04em;
+}
+
+.depths-map.is-cleavage-warning .depths-hazard-status {
+  color: #ffc286;
+}
+
+.depths-map.is-cleavage-active .depths-hazard-status {
+  color: #ff7962;
+}
+
 .depths-map.is-shadow-close #depths-canvas {
   border-color: rgba(255, 120, 98, 0.48);
   box-shadow: inset 0 0 22px rgba(177, 42, 54, 0.1);
+}
+
+.depths-map.is-cleavage-warning #depths-canvas {
+  border-color: rgba(255, 177, 100, 0.55);
+  box-shadow: inset 0 0 18px rgba(190, 83, 47, 0.1);
+}
+
+.depths-map.is-cleavage-active #depths-canvas {
+  border-color: rgba(255, 95, 70, 0.7);
+  box-shadow: inset 0 0 20px rgba(177, 42, 54, 0.15);
+  animation: depths-impact 260ms ease-out 2;
 }
 
 .depths-map.is-colliding #depths-canvas {
@@ -3668,6 +3727,14 @@ html.reduce-motion *::after {
 
 @media (prefers-reduced-motion: reduce) {
   .depths-map.is-colliding #depths-canvas {
+    animation: none;
+  }
+
+  .depths-map.is-cleavage-active #depths-canvas {
+    animation: none;
+  }
+
+  .depths-route__crossing[data-state="warning"] b {
     animation: none;
   }
 }

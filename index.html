@@ -147,7 +147,7 @@
               aria-describedby="depths-map-instructions"
             >Your browser does not support the interactive route canvas.</canvas>
             <div class="depths-map__controls">
-              <p id="depths-map-instructions">Focus the route and use arrow keys or WASD. The shadow echoes your recorded path after three seconds.</p>
+              <p id="depths-map-instructions">Focus the route and use arrow keys or WASD. The shadow echoes your path after three seconds. Orange cracks count down before shattering; leave the marked zone.</p>
               <div id="depths-direction-controls" role="group" aria-label="Move explorer along the Shattered Depths route">
                 <button type="button" data-depth-direction="up" aria-label="Move explorer up">↑</button>
                 <button type="button" data-depth-direction="left" aria-label="Move explorer left">←</button>
@@ -156,6 +156,7 @@
               </div>
             </div>
             <p class="depths-warning" id="depths-warning" role="status" aria-live="polite">The shadow echo forms behind you. Keep moving when it appears.</p>
+            <p class="depths-hazard-status" id="depths-hazard-status" role="status" aria-live="polite" aria-atomic="true">Both cleavage planes are stable.</p>
           </div>
           <div class="depths-route__stations" id="depths-route-stations" role="list" aria-label="Abacus outposts and cleavage crossings"></div>
           <div class="depths-shadow" id="depths-shadow">

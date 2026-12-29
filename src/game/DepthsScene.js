@@ -10,6 +10,12 @@ const COLLISION_DISTANCE = 24;
 const COLLISION_REARM_DISTANCE = 48;
 const WARNING_DISTANCE = 156;
 const COLLISION_PENALTY_SECONDS = 8;
+const CLEAVAGE_WARNING_MS = 3600;
+const CLEAVAGE_SHATTER_MS = 2400;
+const CLEAVAGE_COOLDOWN_MS = 3200;
+const CLEAVAGE_REARM_MS = 15000;
+const CLEAVAGE_PENALTY_SECONDS = 6;
+const CLEAVAGE_PARTICLE_COUNT = 18;
 const KEY_DIRECTIONS = Object.freeze({
   arrowup: "up",
   w: "up",
@@ -36,32 +42,50 @@ const STATION_ANCHORS = Object.freeze([
   Object.freeze({ x: 895, y: 77 }),
 ]);
 const CLEAVAGE_PLANES = Object.freeze([
-  Object.freeze([
-    Object.freeze({ x: 249, y: 105 }),
-    Object.freeze({ x: 266, y: 119 }),
-    Object.freeze({ x: 272, y: 137 }),
-    Object.freeze({ x: 288, y: 148 }),
-  ]),
-  Object.freeze([
-    Object.freeze({ x: 745, y: 116 }),
-    Object.freeze({ x: 760, y: 130 }),
-    Object.freeze({ x: 765, y: 145 }),
-    Object.freeze({ x: 780, y: 151 }),
-  ]),
+  Object.freeze({
+    label: "North Rift",
+    center: Object.freeze({ x: 260, y: 110 }),
+    radius: 25,
+    firstWarningMs: 12000,
+    points: Object.freeze([
+      Object.freeze({ x: 249, y: 105 }),
+      Object.freeze({ x: 266, y: 119 }),
+      Object.freeze({ x: 272, y: 137 }),
+      Object.freeze({ x: 288, y: 148 }),
+    ]),
+  }),
+  Object.freeze({
+    label: "Ashen Split",
+    center: Object.freeze({ x: 745, y: 117 }),
+    radius: 25,
+    firstWarningMs: 29000,
+    points: Object.freeze([
+      Object.freeze({ x: 745, y: 116 }),
+      Object.freeze({ x: 760, y: 130 }),
+      Object.freeze({ x: 765, y: 145 }),
+      Object.freeze({ x: 780, y: 151 }),
+    ]),
+  }),
 ]);
 
 export class DepthsScene {
-  constructor(canvas, controls, { stations, onCollision, onShadowUpdate, onStationChange }) {
+  constructor(
+    canvas,
+    controls,
+    { stations, onCollision, onHazardCollision, onHazardUpdate, onShadowUpdate, onStationChange },
+  ) {
     if (
       !(canvas instanceof HTMLCanvasElement)
       || !controls
       || !Array.isArray(stations)
       || stations.length !== STATION_ANCHORS.length
       || typeof onCollision !== "function"
+      || typeof onHazardCollision !== "function"
+      || typeof onHazardUpdate !== "function"
       || typeof onShadowUpdate !== "function"
       || typeof onStationChange !== "function"
     ) {
-      throw new TypeError("DepthsScene requires a route canvas, movement controls, stations, and hazard callbacks.");
+      throw new TypeError("DepthsScene requires route, movement, shadow, and cleavage hazard callbacks.");
     }
 
     this.canvas = canvas;
@@ -72,6 +96,8 @@ export class DepthsScene {
     this.controls = controls;
     this.stations = stations;
     this.onCollision = onCollision;
+    this.onHazardCollision = onHazardCollision;
+    this.onHazardUpdate = onHazardUpdate;
     this.onShadowUpdate = onShadowUpdate;
     this.onStationChange = onStationChange;
     this.player = new Explorer(STATION_ANCHORS[0]);
@@ -84,6 +110,8 @@ export class DepthsScene {
     this.collisionLatched = false;
     this.collisionInvulnerableUntil = 0;
     this.collisionFlashUntil = 0;
+    this.cleavageHazards = [];
+    this.particles = [];
     this.warningState = "forming";
     this.animationEnabled = true;
     this.active = false;
@@ -149,6 +177,14 @@ export class DepthsScene {
     this.pause();
     this.shadow = null;
     this.warningState = "escaped";
+    this.particles = [];
+    for (const hazard of this.cleavageHazards) {
+      hazard.state = "stable";
+      hazard.stateUntil = 0;
+      hazard.lastAnnouncedState = null;
+      hazard.lastAnnouncedSeconds = null;
+    }
+    this.notifyCleavageHazards(true);
     this.onShadowUpdate({
       warningState: "escaped",
       visible: false,
@@ -186,10 +222,21 @@ export class DepthsScene {
     this.collisionLatched = false;
     this.collisionInvulnerableUntil = 0;
     this.collisionFlashUntil = 0;
+    this.cleavageHazards = CLEAVAGE_PLANES.map((plane, index) => ({
+      ...plane,
+      index,
+      state: "stable",
+      nextWarningAt: plane.firstWarningMs,
+      stateUntil: 0,
+      collisionHandled: false,
+      lastAnnouncedSeconds: null,
+    }));
+    this.particles = [];
     this.warningState = "forming";
     this.recordPosition();
     this.onStationChange(0);
     this.notifyShadow(true);
+    this.notifyCleavageHazards(true);
     this.render();
     if (shouldResume) {
       this.start();
@@ -285,13 +332,189 @@ export class DepthsScene {
     this.recordPosition();
     this.shadow = this.positionAt(this.elapsedMs - ECHO_DELAY_MS);
     this.updateCurrentStation();
-    this.updateCollision();
+    this.updateCleavageHazards(deltaTime);
     if (!this.active) {
       return;
     }
+    this.updateCollision();
     if (this.elapsedMs - this.lastShadowNotification >= 100) {
       this.notifyShadow();
     }
+  }
+
+  updateCleavageHazards(deltaTime) {
+    this.updateParticles(deltaTime);
+    for (const hazard of this.cleavageHazards) {
+      if (hazard.state === "stable" && this.elapsedMs >= hazard.nextWarningAt) {
+        hazard.state = "warning";
+        hazard.stateUntil = this.elapsedMs + CLEAVAGE_WARNING_MS;
+        hazard.lastAnnouncedState = null;
+        hazard.lastAnnouncedSeconds = null;
+      } else if (hazard.state === "warning" && this.elapsedMs >= hazard.stateUntil) {
+        hazard.state = "shattered";
+        hazard.stateUntil = this.elapsedMs + CLEAVAGE_SHATTER_MS;
+        hazard.collisionHandled = false;
+        hazard.lastAnnouncedState = null;
+        hazard.lastAnnouncedSeconds = null;
+        this.spawnShatterParticles(hazard);
+      } else if (hazard.state === "shattered" && this.elapsedMs >= hazard.stateUntil) {
+        hazard.state = "cooling";
+        hazard.stateUntil = this.elapsedMs + CLEAVAGE_COOLDOWN_MS;
+        hazard.lastAnnouncedState = null;
+        hazard.lastAnnouncedSeconds = null;
+      } else if (hazard.state === "cooling" && this.elapsedMs >= hazard.stateUntil) {
+        hazard.state = "stable";
+        hazard.nextWarningAt = this.elapsedMs + CLEAVAGE_REARM_MS;
+        hazard.lastAnnouncedState = null;
+        hazard.lastAnnouncedSeconds = null;
+      }
+
+      if (hazard.state === "shattered" && !hazard.collisionHandled) {
+        this.resolveCleavageContact(hazard);
+        if (!this.active) {
+          return;
+        }
+      }
+      this.announceHazard(hazard);
+    }
+  }
+
+  announceHazard(hazard, force = false) {
+    const remainingMs = hazard.state === "warning" || hazard.state === "shattered"
+      ? Math.max(0, hazard.stateUntil - this.elapsedMs)
+      : 0;
+    const remainingSeconds = hazard.state === "warning"
+      ? Math.ceil(remainingMs / 1000)
+      : null;
+    if (
+      !force
+      && hazard.lastAnnouncedState === hazard.state
+      && hazard.lastAnnouncedSeconds === remainingSeconds
+    ) {
+      return;
+    }
+    hazard.lastAnnouncedState = hazard.state;
+    hazard.lastAnnouncedSeconds = remainingSeconds;
+    this.onHazardUpdate({
+      index: hazard.index,
+      label: hazard.label,
+      state: hazard.state,
+      remainingMs,
+      remainingSeconds,
+      collisionCount: hazard.collisionHandled ? 1 : 0,
+    });
+  }
+
+  notifyCleavageHazards(force = false) {
+    for (const hazard of this.cleavageHazards) {
+      this.announceHazard(hazard, force);
+    }
+  }
+
+  resolveCleavageContact(hazard) {
+    const dangerRadius = hazard.radius + PLAYER_HALF_WIDTH;
+    if (Math.hypot(this.player.x - hazard.center.x, this.player.y - hazard.center.y) > dangerRadius) {
+      return;
+    }
+
+    const safePosition = this.findNearestSafePosition();
+    if (!safePosition) {
+      throw new Error(`No safe route position is available after ${hazard.label} shatters.`);
+    }
+    const previousPosition = { x: this.player.x, y: this.player.y };
+    const protectedFromStackedHit = this.elapsedMs < this.collisionInvulnerableUntil;
+    hazard.collisionHandled = true;
+    this.player.x = safePosition.x;
+    this.player.y = safePosition.y;
+    this.player.velocityX = 0;
+    this.player.velocityY = 0;
+    this.player.isMoving = false;
+    this.player.isWalking = false;
+    this.clearInput();
+    this.collisionLatched = true;
+    this.collisionInvulnerableUntil = Math.max(
+      this.collisionInvulnerableUntil,
+      this.elapsedMs + 1600,
+    );
+    this.recordPosition(true);
+    this.updateCurrentStation();
+    this.spawnShatterParticles(hazard, previousPosition);
+    this.onHazardCollision({
+      label: hazard.label,
+      penaltySeconds: protectedFromStackedHit ? 0 : CLEAVAGE_PENALTY_SECONDS,
+      protectedFromStackedHit,
+      from: previousPosition,
+      to: { x: safePosition.x, y: safePosition.y },
+    });
+  }
+
+  findNearestSafePosition() {
+    let nearestPosition = null;
+    let nearestDistance = Infinity;
+    for (let index = 0; index < ROUTE_POINTS.length - 1; index += 1) {
+      const start = ROUTE_POINTS[index];
+      const end = ROUTE_POINTS[index + 1];
+      const length = Math.hypot(end.x - start.x, end.y - start.y);
+      const steps = Math.ceil(length / 4);
+      for (let step = 0; step <= steps; step += 1) {
+        const blend = step / steps;
+        const candidate = {
+          x: start.x + (end.x - start.x) * blend,
+          y: start.y + (end.y - start.y) * blend,
+        };
+        if (
+          this.cleavageHazards.some((hazard) => (
+            (hazard.state === "warning" || hazard.state === "shattered")
+            && Math.hypot(candidate.x - hazard.center.x, candidate.y - hazard.center.y)
+              <= hazard.radius + PLAYER_HALF_WIDTH + 4
+          ))
+        ) {
+          continue;
+        }
+        const distance = Math.hypot(candidate.x - this.player.x, candidate.y - this.player.y);
+        if (distance < nearestDistance) {
+          nearestPosition = candidate;
+          nearestDistance = distance;
+        }
+      }
+    }
+    return nearestPosition;
+  }
+
+  spawnShatterParticles(hazard, origin = hazard.center) {
+    if (!this.isAnimationAllowed()) {
+      return;
+    }
+    for (let index = 0; index < CLEAVAGE_PARTICLE_COUNT; index += 1) {
+      const angle = (Math.PI * 2 * index) / CLEAVAGE_PARTICLE_COUNT
+        + (Math.random() - 0.5) * 0.3;
+      const speed = 26 + Math.random() * 76;
+      const life = 0.35 + Math.random() * 0.5;
+      this.particles.push({
+        x: origin.x,
+        y: origin.y,
+        velocityX: Math.cos(angle) * speed,
+        velocityY: Math.sin(angle) * speed,
+        life,
+        maxLife: life,
+        size: 1.4 + Math.random() * 2.2,
+        color: index % 3 === 0 ? "#e5f7f0" : "#ff9861",
+      });
+    }
+  }
+
+  updateParticles(deltaTime) {
+    if (!this.isAnimationAllowed()) {
+      this.particles = [];
+      return;
+    }
+    for (const particle of this.particles) {
+      particle.life -= deltaTime;
+      particle.x += particle.velocityX * deltaTime;
+      particle.y += particle.velocityY * deltaTime;
+      particle.velocityY += 34 * deltaTime;
+    }
+    this.particles = this.particles.filter((particle) => particle.life > 0);
   }
 
   moveAxis(axis, distance) {
@@ -343,15 +566,21 @@ export class DepthsScene {
     return nearestDistance;
   }
 
-  recordPosition() {
+  recordPosition(discontinuity = false) {
     const sample = {
       time: this.elapsedMs,
       x: this.player.x,
       y: this.player.y,
       facing: this.player.facing,
       walking: this.player.isWalking,
+      discontinuity,
     };
-    this.history.push(sample);
+    const lastIndex = this.history.length - 1;
+    if (lastIndex >= 0 && this.history[lastIndex].time === sample.time) {
+      this.history[lastIndex] = sample;
+    } else {
+      this.history.push(sample);
+    }
     while (
       this.history.length > 2
       && this.history[1].time < this.elapsedMs - HISTORY_RETENTION_MS
@@ -379,6 +608,14 @@ export class DepthsScene {
       return { x: next.x, y: next.y, facing: next.facing, walking: next.walking };
     }
     const previous = this.history[low - 1];
+    if (next.discontinuity) {
+      return {
+        x: previous.x,
+        y: previous.y,
+        facing: previous.facing,
+        walking: false,
+      };
+    }
     const span = next.time - previous.time;
     const blend = span > 0 ? (time - previous.time) / span : 0;
     return {
@@ -665,16 +902,52 @@ export class DepthsScene {
 
   drawCleavagePlanes() {
     const context = this.context;
-    for (const plane of CLEAVAGE_PLANES) {
+    for (const hazard of this.cleavageHazards) {
+      const warning = hazard.state === "warning";
+      const shattered = hazard.state === "shattered";
+      const cooling = hazard.state === "cooling";
+      const pulse = this.isAnimationAllowed()
+        ? 0.58 + (Math.sin(this.elapsedMs / 105 + hazard.index) + 1) * 0.2
+        : 0.78;
       context.save();
       context.lineJoin = "round";
       context.lineCap = "round";
-      context.strokeStyle = "rgba(255, 91, 56, 0.88)";
-      context.shadowColor = "#ff5935";
-      context.shadowBlur = 13;
-      context.lineWidth = 2.5;
+      if (warning || shattered) {
+        context.beginPath();
+        context.arc(
+          hazard.center.x,
+          hazard.center.y,
+          hazard.radius + (warning ? 12 + pulse * 3 : 7),
+          0,
+          Math.PI * 2,
+        );
+        context.strokeStyle = warning
+          ? `rgba(255, 171, 92, ${pulse})`
+          : "rgba(255, 94, 62, 0.86)";
+        context.fillStyle = shattered
+          ? "rgba(255, 72, 49, 0.16)"
+          : "rgba(255, 131, 72, 0.08)";
+        context.lineWidth = warning ? 1.2 : 2;
+        if (warning) {
+          context.setLineDash([3, 5]);
+        }
+        context.fill();
+        context.stroke();
+        context.setLineDash([]);
+      }
+
+      context.strokeStyle = cooling
+        ? "rgba(160, 143, 151, 0.48)"
+        : shattered
+          ? "#fff0ce"
+          : warning
+            ? `rgba(255, 151, 81, ${pulse})`
+            : "rgba(205, 91, 62, 0.48)";
+      context.shadowColor = warning || shattered ? "#ff5935" : "#8e433b";
+      context.shadowBlur = shattered ? 20 : warning ? 11 + pulse * 8 : 5;
+      context.lineWidth = shattered ? 3.2 : warning ? 2.6 : 1.5;
       context.beginPath();
-      plane.forEach((point, index) => {
+      hazard.points.forEach((point, index) => {
         if (index === 0) {
           context.moveTo(point.x, point.y);
         } else {
@@ -683,9 +956,62 @@ export class DepthsScene {
       });
       context.stroke();
       context.shadowBlur = 0;
-      context.strokeStyle = "rgba(255, 208, 143, 0.42)";
-      context.lineWidth = 0.8;
+      context.strokeStyle = shattered
+        ? "rgba(255, 245, 204, 0.94)"
+        : warning
+          ? "rgba(255, 220, 159, 0.74)"
+          : "rgba(255, 208, 143, 0.28)";
+      context.lineWidth = shattered ? 1 : 0.8;
       context.stroke();
+
+      if (shattered) {
+        context.strokeStyle = "rgba(255, 225, 175, 0.8)";
+        context.lineWidth = 1;
+        for (const direction of [-1, 1]) {
+          context.beginPath();
+          context.moveTo(hazard.center.x, hazard.center.y);
+          context.lineTo(hazard.center.x + direction * 13, hazard.center.y - 8);
+          context.lineTo(hazard.center.x + direction * 19, hazard.center.y - 17);
+          context.stroke();
+        }
+      }
+
+      if (warning) {
+        const countdown = Math.max(1, Math.ceil((hazard.stateUntil - this.elapsedMs) / 1000));
+        context.fillStyle = "rgba(14, 8, 10, 0.88)";
+        context.beginPath();
+        context.arc(hazard.center.x, hazard.center.y - hazard.radius - 19, 9, 0, Math.PI * 2);
+        context.fill();
+        context.fillStyle = "#ffe1aa";
+        context.font = "bold 10px monospace";
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillText(String(countdown), hazard.center.x, hazard.center.y - hazard.radius - 19);
+        context.fillStyle = "#ffb17a";
+        context.font = "5px monospace";
+        context.fillText("MOVE", hazard.center.x, hazard.center.y - hazard.radius - 31);
+      } else if (shattered) {
+        context.fillStyle = "#ffc28a";
+        context.font = "bold 7px monospace";
+        context.textAlign = "center";
+        context.textBaseline = "middle";
+        context.fillText("SHATTER", hazard.center.x, hazard.center.y - hazard.radius - 12);
+      }
+      context.restore();
+    }
+  }
+
+  drawShatterParticles() {
+    const context = this.context;
+    for (const particle of this.particles) {
+      context.save();
+      context.globalAlpha = Math.min(1, particle.life / particle.maxLife);
+      context.translate(particle.x, particle.y);
+      context.rotate(Math.atan2(particle.velocityY, particle.velocityX));
+      context.fillStyle = particle.color;
+      context.shadowColor = particle.color;
+      context.shadowBlur = 6;
+      context.fillRect(-particle.size / 2, -particle.size / 4, particle.size, particle.size / 2);
       context.restore();
     }
   }
@@ -731,10 +1057,14 @@ export class DepthsScene {
     }
     const context = this.context;
     const pulse = this.isAnimationAllowed() ? Math.sin(this.elapsedMs / 100) * 1.8 : 0;
+    const crossingShatter = this.cleavageHazards.some((hazard) => (
+      hazard.state === "shattered"
+      && Math.hypot(this.shadow.x - hazard.center.x, this.shadow.y - hazard.center.y) <= hazard.radius
+    ));
     context.save();
     context.translate(this.shadow.x, this.shadow.y - 20);
-    context.globalAlpha = 0.68;
-    context.shadowColor = "#a34fa5";
+    context.globalAlpha = crossingShatter ? 0.34 : 0.68;
+    context.shadowColor = crossingShatter ? "#ff8e64" : "#a34fa5";
     context.shadowBlur = this.warningState === "near" ? 22 : 14;
     context.fillStyle = "#100b18";
     context.strokeStyle = "rgba(171, 108, 187, 0.7)";
@@ -800,6 +1130,7 @@ export class DepthsScene {
     this.drawBackground();
     this.drawPath();
     this.drawCleavagePlanes();
+    this.drawShatterParticles();
     this.drawStations();
     this.drawShadow();
     this.drawThreatWarning();
