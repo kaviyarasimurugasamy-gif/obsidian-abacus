@@ -3,53 +3,112 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#101113">
-    <meta name="description" content="Obsidian Abacus — a focused space for number play.">
-    <title>Obsidian Abacus</title>
+    <meta name="theme-color" content="#090a0d">
+    <meta name="description" content="Enter the Counting Room, a dark-fantasy abacus experience.">
+    <title>Obsidian Abacus — The Counting Room</title>
     <link rel="stylesheet" href="./src/styles/main.css">
     <script type="module" src="./src/main.js"></script>
   </head>
   <body>
+    <div class="ambient ambient--ember" aria-hidden="true"></div>
+    <div class="ambient ambient--cyan" aria-hidden="true"></div>
+
     <main class="app-shell">
       <header class="site-header">
         <a class="brand" href="./" aria-label="Obsidian Abacus home">
-          <span class="brand-mark" aria-hidden="true">O</span>
-          <span>OBSIDIAN <span class="brand-light">ABACUS</span></span>
+          <span class="brand-mark" aria-hidden="true"><span>O</span></span>
+          <span class="brand-name">OBSIDIAN <span>ABACUS</span></span>
         </a>
-        <span class="header-note">A quiet place to think in numbers</span>
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="#counting-room">The board</a>
+          <a href="#materials">The materials</a>
+        </nav>
+        <span class="header-status"><span aria-hidden="true"></span> REALM OPEN</span>
       </header>
 
-      <section class="intro" aria-labelledby="page-title">
-        <p class="eyebrow">THE COUNTING ROOM <span aria-hidden="true">/</span> 001</p>
-        <h1 id="page-title">Make room for <span>clear thinking.</span></h1>
-        <p class="intro-copy">A simple canvas, ready for the next move.</p>
+      <section class="hero" aria-labelledby="page-title">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> THE COUNTING ROOM <span class="eyebrow-index">/ 001</span></p>
+          <h1 id="page-title">Master the quiet<br>art of <span>counting.</span></h1>
+          <p class="intro-copy">A ritual of focus, cast in obsidian and lit by the last embers of a dying star.</p>
+          <a class="button button-primary" href="#counting-room">
+            <span>Enter the counting room</span>
+            <span class="button-arrow" aria-hidden="true">↗</span>
+          </a>
+        </div>
+        <aside class="hero-artifact" aria-label="The counting ritual">
+          <div class="artifact-orbit" aria-hidden="true">
+            <span class="orbit orbit--outer"></span>
+            <span class="orbit orbit--inner"></span>
+            <span class="orbit-core">✦</span>
+          </div>
+          <p class="artifact-kicker">THE COUNTING RITUAL</p>
+          <p class="artifact-title">Seven rods.<br><span>Endless possibility.</span></p>
+          <span class="artifact-index">NO. 07 <i aria-hidden="true"></i> EST. BEYOND TIME</span>
+        </aside>
       </section>
 
-      <section class="game-panel" aria-label="Abacus game">
+      <section class="game-panel glass-panel" id="counting-room" aria-labelledby="board-title">
         <div class="panel-topline">
-          <span class="panel-label"><span class="status-dot" aria-hidden="true"></span> PLAY SPACE</span>
-          <span class="panel-meta">ABACUS <span aria-hidden="true">·</span> 01</span>
+          <div class="panel-heading">
+            <span class="panel-emblem" aria-hidden="true">✧</span>
+            <div>
+              <p class="panel-kicker">YOUR SANCTUM</p>
+              <h2 id="board-title">The Ashen Abacus</h2>
+            </div>
+          </div>
+          <div class="panel-status">
+            <span class="status-pulse" aria-hidden="true"></span>
+            <span>AWAKENED</span>
+            <span class="status-divider" aria-hidden="true"></span>
+            <span class="panel-meta">BOARD <b>01</b></span>
+          </div>
         </div>
+
         <div class="canvas-frame">
+          <div class="stage-label stage-label--left"><span aria-hidden="true">◇</span> THE VOID / 07 RODS</div>
+          <div class="stage-label stage-label--right">35 CRYSTALS <span aria-hidden="true">◇</span></div>
           <canvas
             id="game-canvas"
             width="960"
             height="540"
             role="img"
-            aria-label="A dark wooden abacus with seven columns of five counting beads"
+            aria-label="A dark fantasy abacus with seven columns of five glowing amber crystals"
           >
             Your browser does not support the HTML canvas element.
           </canvas>
         </div>
+
         <div class="panel-footer">
-          <span>THE FIRST FRAME</span>
-          <span>MORE TO COME <span aria-hidden="true">↗</span></span>
+          <p class="board-caption"><span class="caption-glyph" aria-hidden="true">✦</span> A quiet instrument for clear thought.</p>
+          <p class="board-legend">
+            <span><i class="legend-dot legend-dot--amber" aria-hidden="true"></i> AMBER / MEMORY</span>
+            <span><i class="legend-dot legend-dot--cyan" aria-hidden="true"></i> CRYSTAL / FOCUS</span>
+          </p>
         </div>
       </section>
 
+      <section class="materials" id="materials" aria-label="The materials of the counting room">
+        <article class="material-card material-card--obsidian">
+          <span class="material-icon" aria-hidden="true">◈</span>
+          <div><p class="material-label">THE FOUNDATION</p><h3>Obsidian</h3></div>
+          <span class="material-swatch" aria-hidden="true"></span>
+        </article>
+        <article class="material-card material-card--ember">
+          <span class="material-icon" aria-hidden="true">✴</span>
+          <div><p class="material-label">THE SPARK</p><h3>Lava orange <span>·</span> Golden amber</h3></div>
+          <span class="material-swatch" aria-hidden="true"></span>
+        </article>
+        <article class="material-card material-card--crystal">
+          <span class="material-icon" aria-hidden="true">✧</span>
+          <div><p class="material-label">THE CLARITY</p><h3>Crystal cyan</h3></div>
+          <span class="material-swatch" aria-hidden="true"></span>
+        </article>
+      </section>
+
       <footer class="site-footer">
-        <span>OBSIDIAN ABACUS</span>
-        <span>BUILT FOR WHAT'S NEXT</span>
+        <a class="footer-brand" href="./">OBSIDIAN ABACUS</a>
+        <span>BUILT FOR WHAT'S NEXT <i aria-hidden="true">✦</i></span>
       </footer>
     </main>
   </body>

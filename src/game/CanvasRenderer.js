@@ -12,12 +12,25 @@ export class CanvasRenderer {
 
   drawBackground(context) {
     const background = context.createLinearGradient(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-    background.addColorStop(0, "#18191b");
+    background.addColorStop(0, "#141116");
+    background.addColorStop(0.52, "#0b0d11");
     background.addColorStop(1, COLORS.background);
     context.fillStyle = background;
     context.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-    context.strokeStyle = "rgba(255, 255, 255, 0.025)";
+    const emberGlow = context.createRadialGradient(170, 450, 8, 170, 450, 390);
+    emberGlow.addColorStop(0, "rgba(255, 91, 48, 0.12)");
+    emberGlow.addColorStop(1, "rgba(255, 91, 48, 0)");
+    context.fillStyle = emberGlow;
+    context.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+    const crystalGlow = context.createRadialGradient(810, 85, 5, 810, 85, 350);
+    crystalGlow.addColorStop(0, "rgba(89, 205, 220, 0.09)");
+    crystalGlow.addColorStop(1, "rgba(89, 205, 220, 0)");
+    context.fillStyle = crystalGlow;
+    context.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+    context.strokeStyle = "rgba(178, 191, 194, 0.035)";
     context.lineWidth = 1;
     for (let x = 0; x <= CANVAS_WIDTH; x += 48) {
       context.beginPath();
@@ -38,20 +51,24 @@ export class CanvasRenderer {
     const glow = 0.12 + Math.sin(elapsedTime / 1800) * 0.025;
 
     context.save();
-    context.shadowColor = `rgba(211, 182, 139, ${glow})`;
+    context.shadowColor = `rgba(255, 108, 57, ${glow})`;
     context.shadowBlur = 34;
     context.fillStyle = COLORS.frame;
     this.roundRect(context, frame.x, frame.y, frame.width, frame.height, 15);
     context.fill();
     context.restore();
 
-    context.strokeStyle = COLORS.frameEdge;
+    const frameEdge = context.createLinearGradient(frame.x, frame.y, frame.x + frame.width, frame.y + frame.height);
+    frameEdge.addColorStop(0, "rgba(255, 149, 83, 0.48)");
+    frameEdge.addColorStop(0.48, COLORS.frameEdge);
+    frameEdge.addColorStop(1, "rgba(109, 200, 210, 0.34)");
+    context.strokeStyle = frameEdge;
     context.lineWidth = 2;
     this.roundRect(context, frame.x, frame.y, frame.width, frame.height, 15);
     context.stroke();
 
     const inner = { x: 144, y: 92, width: 672, height: 356 };
-    context.fillStyle = "#191a1b";
+    context.fillStyle = "#0d1013";
     this.roundRect(context, inner.x, inner.y, inner.width, inner.height, 8);
     context.fill();
 
@@ -62,12 +79,23 @@ export class CanvasRenderer {
 
   drawRail(context, x, y, width) {
     const rail = context.createLinearGradient(0, y - 3, 0, y + 4);
-    rail.addColorStop(0, COLORS.railHighlight);
+    rail.addColorStop(0, "#ffd28c");
     rail.addColorStop(0.45, COLORS.rail);
-    rail.addColorStop(1, "#604a35");
+    rail.addColorStop(1, "#43221c");
     context.fillStyle = rail;
     this.roundRect(context, x, y - 3, width, 7, 3.5);
     context.fill();
+
+    context.save();
+    context.shadowColor = "rgba(255, 111, 58, 0.45)";
+    context.shadowBlur = 9;
+    context.fillStyle = "rgba(255, 164, 87, 0.7)";
+    for (const capX of [x + 5, x + width - 5]) {
+      context.beginPath();
+      context.arc(capX, y, 2, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.restore();
   }
 
   drawBeads(context, inner, elapsedTime) {
@@ -80,11 +108,21 @@ export class CanvasRenderer {
       const sway = Math.sin(elapsedTime / 2400 + column * 0.7) * 1.5;
 
       const rod = context.createLinearGradient(x - 2, 0, x + 2, 0);
-      rod.addColorStop(0, "#493d30");
-      rod.addColorStop(0.5, "#b18d61");
-      rod.addColorStop(1, "#493d30");
+      rod.addColorStop(0, COLORS.crystalShadow);
+      rod.addColorStop(0.5, COLORS.crystal);
+      rod.addColorStop(1, COLORS.crystalShadow);
       context.fillStyle = rod;
       context.fillRect(x - 2, 112, 4, 316);
+
+      context.save();
+      context.globalAlpha = 0.28;
+      context.shadowColor = COLORS.crystal;
+      context.shadowBlur = 7;
+      context.fillStyle = COLORS.crystal;
+      context.beginPath();
+      context.arc(x, 112, 2.5, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
 
       for (let bead = 0; bead < BEADS_PER_COLUMN; bead += 1) {
         const y = 202 + bead * rowSpacing + sway;
@@ -102,7 +140,7 @@ export class CanvasRenderer {
       y,
       radius * 1.1,
     );
-    bead.addColorStop(0, "#ead4ad");
+    bead.addColorStop(0, "#fff0c8");
     bead.addColorStop(0.38, COLORS.bead);
     bead.addColorStop(1, COLORS.beadShadow);
 
@@ -110,13 +148,13 @@ export class CanvasRenderer {
     context.arc(x, y, radius, 0, Math.PI * 2);
     context.fillStyle = bead;
     context.fill();
-    context.strokeStyle = "rgba(255, 236, 201, 0.28)";
+    context.strokeStyle = "rgba(255, 222, 169, 0.42)";
     context.lineWidth = 1;
     context.stroke();
 
     context.beginPath();
     context.arc(x - radius * 0.34, y - radius * 0.38, radius * 0.16, 0, Math.PI * 2);
-    context.fillStyle = "rgba(255, 249, 232, 0.42)";
+    context.fillStyle = "rgba(255, 249, 232, 0.52)";
     context.fill();
   }
 
