@@ -40,13 +40,17 @@ export class Game {
   }
 
   stop() {
+    this.pause();
+    this.resizeObserver.disconnect();
+    this.canvas.removeEventListener("pointerdown", this.handlePointerDown);
+    this.canvas.removeEventListener("keydown", this.handleKeyDown);
+  }
+
+  pause() {
     if (this.frameId !== null) {
       cancelAnimationFrame(this.frameId);
       this.frameId = null;
     }
-    this.resizeObserver.disconnect();
-    this.canvas.removeEventListener("pointerdown", this.handlePointerDown);
-    this.canvas.removeEventListener("keydown", this.handleKeyDown);
   }
 
   setAnimationEnabled(enabled) {

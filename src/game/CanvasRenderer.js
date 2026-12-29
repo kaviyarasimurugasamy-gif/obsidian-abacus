@@ -7,9 +7,13 @@ import {
 } from "./constants.js";
 
 export class CanvasRenderer {
-  render(context, elapsedTime = 0, counts = []) {
-    context.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-    this.drawBackground(context);
+  render(context, elapsedTime = 0, counts = [], options = {}) {
+    if (options.clear !== false) {
+      context.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    }
+    if (options.drawBackground !== false) {
+      this.drawBackground(context);
+    }
     this.drawAbacus(context, elapsedTime, counts);
   }
 

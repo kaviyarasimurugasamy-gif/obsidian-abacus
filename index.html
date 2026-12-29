@@ -23,63 +23,59 @@
       </header>
 
       <nav class="site-nav" aria-label="Main navigation">
-        <button class="nav-button is-active" type="button" data-screen-target="home" aria-current="page">Sanctum</button>
-        <button class="nav-button" type="button" data-screen-target="levels">Levels</button>
+        <button class="nav-button is-active" type="button" data-screen-target="home" aria-current="page">Main Menu</button>
+        <button class="nav-button" type="button" data-screen-target="levels">Level Select</button>
         <button class="nav-button" type="button" data-screen-target="play">Play</button>
-        <button class="nav-button" type="button" data-screen-target="instructions">Instructions</button>
+        <button class="nav-button" type="button" data-screen-target="instructions">How to Play</button>
         <button class="nav-button" type="button" data-screen-target="settings">Settings</button>
         <button class="nav-button" type="button" data-screen-target="credits">Credits</button>
       </nav>
 
-      <section class="app-screen is-active" data-screen="home" aria-labelledby="page-title">
-        <section class="hero">
-          <div class="hero-copy">
-            <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> THE COUNTING ROOM <span class="eyebrow-index">/ 001</span></p>
-            <h1 id="page-title">Master the quiet<br>art of <span>counting.</span></h1>
-            <p class="intro-copy">A ritual of focus, cast in obsidian and lit by the last embers of a dying star.</p>
-            <button class="button button-primary" type="button" data-screen-target="levels">
-              <span>Choose your trial</span>
-              <span class="button-arrow" aria-hidden="true">↗</span>
+      <section class="app-screen menu-screen is-active" data-screen="home" aria-labelledby="page-title">
+        <div class="quarry-landscape" aria-hidden="true">
+          <div class="quarry-haze"></div>
+          <div class="quarry-horizon"></div>
+          <div class="quarry-ridge quarry-ridge--far"></div>
+          <div class="quarry-ridge quarry-ridge--near"></div>
+          <div class="lava-vein lava-vein--left"></div>
+          <div class="lava-vein lava-vein--right"></div>
+        </div>
+        <canvas id="menu-canvas" class="menu-canvas" width="960" height="540" aria-hidden="true"></canvas>
+        <div class="menu-content">
+          <p class="menu-eyebrow"><span></span> BENEATH THE CALDERA <span class="menu-coordinate">ASHEN QUARRY / 07</span></p>
+          <h1 class="menu-title" id="page-title"><span>OBSIDIAN</span><strong>ABACUS</strong></h1>
+          <p class="menu-subtitle">A relic awakens in the heart of the mountain.<br>Count the embers. Open the way.</p>
+          <div class="menu-divider"><span aria-hidden="true">✦</span></div>
+          <div class="menu-actions" aria-label="Main menu">
+            <button class="menu-choice menu-choice--primary" type="button" id="menu-play">
+              <span class="menu-choice-icon" aria-hidden="true">▶</span>
+              <span class="menu-choice-copy"><strong>Begin the descent</strong><small>PLAY</small></span>
+              <span class="menu-choice-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button class="menu-choice" type="button" data-screen-target="levels">
+              <span class="menu-choice-icon" aria-hidden="true">◈</span>
+              <span class="menu-choice-copy"><strong>Level select</strong><small>CHOOSE A TRIAL</small></span>
+              <span class="menu-choice-arrow" aria-hidden="true">→</span>
+            </button>
+            <button class="menu-choice" type="button" data-screen-target="instructions">
+              <span class="menu-choice-icon" aria-hidden="true">✧</span>
+              <span class="menu-choice-copy"><strong>How to play</strong><small>LEARN THE RITUAL</small></span>
+              <span class="menu-choice-arrow" aria-hidden="true">→</span>
+            </button>
+            <button class="menu-choice" type="button" data-screen-target="settings">
+              <span class="menu-choice-icon" aria-hidden="true">⚙</span>
+              <span class="menu-choice-copy"><strong>Settings</strong><small>TUNE YOUR SANCTUM</small></span>
+              <span class="menu-choice-arrow" aria-hidden="true">→</span>
+            </button>
+            <button class="menu-choice" type="button" data-screen-target="credits">
+              <span class="menu-choice-icon" aria-hidden="true">✦</span>
+              <span class="menu-choice-copy"><strong>Credits</strong><small>BEHIND THE VEIL</small></span>
+              <span class="menu-choice-arrow" aria-hidden="true">→</span>
             </button>
           </div>
-          <aside class="hero-artifact" aria-label="The counting ritual">
-            <div class="artifact-orbit" aria-hidden="true">
-              <span class="orbit orbit--outer"></span>
-              <span class="orbit orbit--inner"></span>
-              <span class="orbit-core">✦</span>
-            </div>
-            <p class="artifact-kicker">THE COUNTING RITUAL</p>
-            <p class="artifact-title">Seven rods.<br><span>Endless possibility.</span></p>
-            <span class="artifact-index">NO. 07 <i aria-hidden="true"></i> EST. BEYOND TIME</span>
-          </aside>
-        </section>
-
-        <section class="home-invitation glass-panel" aria-label="Continue your journey">
-          <div>
-            <p class="panel-kicker">YOUR JOURNEY BEGINS</p>
-            <h2>One bead at a time.</h2>
-          </div>
-          <p>Set the crystals. Find the sum. Let the quiet do the rest.</p>
-          <button class="button button-primary" type="button" data-screen-target="levels">View level paths <span class="button-arrow" aria-hidden="true">→</span></button>
-        </section>
-
-        <section class="materials" aria-label="The materials of the counting room">
-          <article class="material-card material-card--obsidian">
-            <span class="material-icon" aria-hidden="true">◈</span>
-            <div><p class="material-label">THE FOUNDATION</p><h3>Obsidian</h3></div>
-            <span class="material-swatch" aria-hidden="true"></span>
-          </article>
-          <article class="material-card material-card--ember">
-            <span class="material-icon" aria-hidden="true">✴</span>
-            <div><p class="material-label">THE SPARK</p><h3>Lava orange <span>·</span> Golden amber</h3></div>
-            <span class="material-swatch" aria-hidden="true"></span>
-          </article>
-          <article class="material-card material-card--crystal">
-            <span class="material-icon" aria-hidden="true">✧</span>
-            <div><p class="material-label">THE CLARITY</p><h3>Crystal cyan</h3></div>
-            <span class="material-swatch" aria-hidden="true"></span>
-          </article>
-        </section>
+          <p class="menu-footnote"><span class="status-pulse" aria-hidden="true"></span> THE FIRST TRIAL AWAITS <i aria-hidden="true"></i> LEVEL 01 / EMBER</p>
+        </div>
+        <div class="menu-vignette" aria-hidden="true"></div>
       </section>
 
       <section class="app-screen" data-screen="levels" aria-labelledby="levels-title" hidden>

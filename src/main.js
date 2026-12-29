@@ -1,5 +1,6 @@
 import { AudioController } from "./game/AudioController.js";
 import { Game } from "./game/Game.js";
+import { MenuScene } from "./game/MenuScene.js";
 import { BEADS_PER_COLUMN, COLUMN_COUNT } from "./game/constants.js";
 
 const STORAGE_KEYS = {
@@ -61,6 +62,7 @@ const screens = new Map(
 );
 const navigationButtons = [...document.querySelectorAll("[data-screen-target]")];
 const canvas = document.querySelector("#game-canvas");
+const menuCanvas = document.querySelector("#menu-canvas");
 const rodControls = document.querySelector("#rod-controls");
 const currentValue = document.querySelector("#current-value");
 const targetValue = document.querySelector("#target-value");
@@ -77,8 +79,12 @@ const fullscreenButton = document.querySelector("#fullscreen-button");
 if (!(canvas instanceof HTMLCanvasElement)) {
   throw new Error('The game canvas "#game-canvas" was not found.');
 }
+if (!(menuCanvas instanceof HTMLCanvasElement)) {
+  throw new Error('The menu canvas "#menu-canvas" was not found.');
+}
 
 const audio = new AudioController(settings.volume / 100);
+const menuScene = new MenuScene(menuCanvas);
 let activeScreen = screens.get("home");
 let activeLevel = 1;
 let activeTarget = LEVELS[activeLevel].target;
@@ -102,6 +108,7 @@ function saveStoredValue(key, value, statusElement) {
 function applyMotionPreference() {
   document.documentElement.classList.toggle("reduce-motion", settings.reduceMotion);
   game.setAnimationEnabled(!settings.reduceMotion);
+  menuScene.setAnimationEnabled(!settings.reduceMotion);
 }
 
 function updateLevelSelection() {
@@ -167,7 +174,7 @@ function handleBoardChange(board) {
 const game = new Game(canvas, handleBoardChange);
 buildRodControls();
 updateRodControls(game.getBoardState().counts);
-game.start();
+menuScene.start();
 applyMotionPreference();
 
 function navigateTo(screenName) {
@@ -185,6 +192,16 @@ function navigateTo(screenName) {
   nextScreen.inert = false;
   nextScreen.setAttribute("aria-hidden", "false");
   nextScreen.classList.remove("is-leaving");
+  if (nextScreen === screens.get("home")) {
+    menuScene.start();
+  } else {
+    menuScene.pause();
+  }
+  if (nextScreen === screens.get("play")) {
+    game.start();
+  } else {
+    game.pause();
+  }
 
   for (const button of navigationButtons) {
     if (button.classList.contains("nav-button") && button.dataset.screenTarget === screenName) {
@@ -306,9 +323,15 @@ async function toggleFullscreen() {
 
 for (const button of navigationButtons) {
   button.addEventListener("click", () => {
+    if (button.dataset.screenTarget === "play") {
+      startLevel(activeLevel);
+      return;
+    }
     navigateTo(button.dataset.screenTarget);
   });
 }
+
+document.querySelector("#menu-play").addEventListener("click", () => startLevel(activeLevel));
 
 for (const button of document.querySelectorAll("[data-level-choice]")) {
   button.addEventListener("click", () => startLevel(Number(button.dataset.levelChoice)));

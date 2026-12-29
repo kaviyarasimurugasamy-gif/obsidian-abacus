@@ -22,6 +22,7 @@ src/
     Game.js               Abacus input, canvas lifecycle, animation loop
     CanvasRenderer.js     Abacus scene rendering
     AudioController.js    Adjustable synthesized game tones
+    MenuScene.js          Quarry atmosphere, animated abacus, ember particles
     constants.js          Shared canvas dimensions and game palette
   styles/
     main.css              Design tokens, components, responsive styles
