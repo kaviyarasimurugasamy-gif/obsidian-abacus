@@ -104,6 +104,8 @@ export class AbacusAssembly {
         columnIndex: column.index,
         railId: column.railId,
         active: false,
+        dragging: false,
+        previewActive: false,
         position: {
           x: column.x,
           y: layout.upperRailY + this.beadRadius + RAIL_CLEARANCE + index * layout.beadSpacing,
@@ -155,6 +157,55 @@ export class AbacusAssembly {
     return this.setBeadActive(beadId, !bead.active);
   }
 
+  dragBead(beadId, y) {
+    if (!Number.isFinite(y)) {
+      throw new TypeError("Bead drag position must be finite.");
+    }
+
+    const bead = this.getBead(beadId);
+    const { minimum, maximum } = this.getBeadDragRange(beadId);
+    bead.position.y = Math.min(Math.max(y, minimum), maximum);
+    bead.dragging = true;
+    bead.previewActive = bead.position.y >= minimum + this.layout.activeOffset / 2;
+    this.validate();
+    return bead.position.y;
+  }
+
+  snapBead(beadId, active = null) {
+    const bead = this.getBead(beadId);
+    const minimum = this.getBeadDragRange(beadId).minimum;
+    const shouldBeActive = active === null
+      ? this.layout.activeOffset > 0
+        && bead.position.y >= minimum + this.layout.activeOffset / 2
+      : active;
+    if (typeof shouldBeActive !== "boolean") {
+      throw new TypeError("Bead snap state must be a boolean or null.");
+    }
+
+    const changed = bead.active !== shouldBeActive;
+    bead.active = shouldBeActive;
+    bead.dragging = false;
+    bead.previewActive = shouldBeActive;
+    this.layoutColumn(bead.columnIndex);
+    this.validate();
+    return changed;
+  }
+
+  getBeadDragRange(beadId) {
+    const bead = this.getBead(beadId);
+    const rail = this.rails[bead.columnIndex];
+    const restPosition = (
+      this.layout.upperRailY
+      + this.beadRadius
+      + RAIL_CLEARANCE
+      + bead.index * this.layout.beadSpacing
+    );
+    return {
+      minimum: Math.max(rail.top, restPosition),
+      maximum: Math.min(rail.bottom, restPosition + this.layout.activeOffset),
+    };
+  }
+
   setBeadActive(beadId, active) {
     if (typeof active !== "boolean") {
       throw new TypeError("Bead active state must be a boolean.");
@@ -165,6 +216,8 @@ export class AbacusAssembly {
     }
 
     bead.active = active;
+    bead.dragging = false;
+    bead.previewActive = active;
     this.layoutColumn(bead.columnIndex);
     this.validate();
     return true;
@@ -175,6 +228,8 @@ export class AbacusAssembly {
     for (const bead of this.beads) {
       if (bead.columnIndex === columnIndex) {
         bead.active = false;
+        bead.dragging = false;
+        bead.previewActive = false;
       }
     }
     this.layoutColumn(columnIndex);
@@ -293,6 +348,8 @@ export class AbacusAssembly {
         columnIndex: bead.columnIndex,
         railId: bead.railId,
         active: bead.active,
+        dragging: bead.dragging,
+        previewActive: bead.previewActive,
         position: { ...bead.position },
       })),
     };
@@ -311,6 +368,8 @@ export class AbacusAssembly {
         || bead.columnId !== column.id
         || bead.railId !== rail.id
         || bead.active !== (bead.position.zone === "engaged")
+        || typeof bead.dragging !== "boolean"
+        || typeof bead.previewActive !== "boolean"
         || !["rest", "engaged"].includes(bead.position.zone)
         || !Number.isInteger(bead.position.slot)
         || bead.position.slot < 0
@@ -364,6 +423,7 @@ export class AbacusAssembly {
       bead.targetY === targetY
       && bead.position.zone === zone
       && bead.position.slot === slot
+      && Math.abs(bead.position.y - targetY) < 0.001
     ) {
       return;
     }

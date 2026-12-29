@@ -123,7 +123,7 @@
         <header class="screen-heading screen-heading--compact">
           <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> <span id="level-eyebrow">LEVEL 01 / EMBER TRIAL</span></p>
           <h1 id="play-title" tabindex="-1">Shape the <span>sum.</span></h1>
-          <p>Choose a rod, then set its crystals to match the total.</p>
+          <p>Drag individual beads to shape the sum, or choose a crystal from the rod controls below.</p>
         </header>
         <section class="game-panel glass-panel" aria-label="Abacus challenge">
           <div class="challenge-bar">
@@ -138,10 +138,10 @@
               id="game-canvas"
               width="960"
               height="540"
-              role="img"
+              role="group"
               tabindex="0"
               aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Enter Space"
-              aria-label="Interactive abacus. Seven columns hold zero to five amber crystals. Use the rod controls below to change a column."
+              aria-label="Interactive abacus. Use the arrow keys to select a bead, then Enter or Space to slide it."
             >Your browser does not support the HTML canvas element.</canvas>
           </div>
           <div class="rod-controls" id="rod-controls" aria-label="Abacus rod controls"></div>
@@ -163,10 +163,10 @@
         </header>
         <div class="instruction-grid">
           <article class="instruction-card glass-panel"><span class="instruction-number">01</span><h2>Read the target</h2><p>The amber number is the sum you need to build. Level one asks for seven crystals.</p></article>
-          <article class="instruction-card glass-panel"><span class="instruction-number">02</span><h2>Set each rod</h2><p>Choose a rod button to add crystals. Each rod holds zero to five; activate it again at five to clear it. On the canvas, click an individual bead to slide it toward or away from its stop.</p></article>
+          <article class="instruction-card glass-panel"><span class="instruction-number">02</span><h2>Set each rod</h2><p>Drag a bead down to engage it or back up to rest; it snaps into place without crossing its neighbors. Or choose a rod button to add crystals. Each rod holds zero to five; activate it again at five to clear it.</p></article>
           <article class="instruction-card glass-panel"><span class="instruction-number">03</span><h2>Seal your answer</h2><p>When your count matches the target, choose <strong>Check the sum</strong>. A true answer opens the next level.</p></article>
         </div>
-        <div class="instruction-tip"><span aria-hidden="true">✧</span><p><strong>Keeper's note</strong> — On the main menu, guide the explorer with the arrow keys or WASD; hold the on-screen arrows on smaller screens and avoid the quarry boulders. In a trial, use the rod controls with keyboard, touch, or mouse. Focus the canvas, use Left/Right to choose a rod, then Enter, Space, or Up to add; Down removes a crystal.</p></div>
+        <div class="instruction-tip"><span aria-hidden="true">✧</span><p><strong>Keeper's note</strong> — On the main menu, guide the explorer with the arrow keys or WASD; hold the on-screen arrows on smaller screens and avoid the quarry boulders. In a trial, drag beads with a mouse or touch. Focus the canvas, use Left/Right to choose a rod and Up/Down to select a bead, then press Enter or Space to slide it.</p></div>
         <button class="button button-primary" type="button" data-screen-target="levels">Choose a level <span class="button-arrow" aria-hidden="true">→</span></button>
       </section>
 

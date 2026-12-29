@@ -44,9 +44,9 @@ The interface uses obsidian black as its base, lava orange and golden amber for 
 
 The app includes the cinematic main menu, level selection, play, instructions, settings, and credits screens. Level-one completion unlocks level two and is saved locally. Volume and reduced-motion preferences are also stored in browser local storage.
 
-In a trial, each of the seven rods holds zero to five individually identified unit beads. Build the displayed total with the rod buttons or click any individual bead to slide it toward or away from its stop, then check your answer. The Ember Trial target is 7; completing it unlocks the Tide of Glass target of 23.
+In a trial, each of the seven rods holds zero to five individually identified unit beads. Build the displayed total with the rod buttons or drag an individual bead down to engage it and back up to rest; it snaps into place without crossing its neighbors. The canvas also supports touch and keyboard selection. The Ember Trial target is 7; completing it unlocks the Tide of Glass target of 23.
 
-The reusable game engine uses a fixed 60 Hz simulation step with capped frame deltas, a centralized observable game state, device-pixel-ratio-aware resizing, and shared pointer hit tests. Each bead has a stable ID, unit value, column and rail association, and bounded animated position. Pointer Events target individual beads; keyboard and rod controls operate on the same assembly. Both playable levels use the same engine and renderer.
+The reusable game engine uses a fixed 60 Hz simulation step with capped frame deltas, a centralized observable game state, device-pixel-ratio-aware resizing, and shared pointer hit tests. Each bead has a stable ID, unit value, column and rail association, and bounded animated position. Captured Pointer Events drag beads with snapping and overlap-safe bounds; arrow-key selection and Enter/Space operate on the same gameplay state. Both playable levels use the same engine and renderer.
 
 The main-menu explorer moves smoothly with the arrow keys or WASD, idles with subtle breathing and lantern animation, and collides with quarry rocks and world boundaries. Smaller screens provide hold-to-move directional controls.
 

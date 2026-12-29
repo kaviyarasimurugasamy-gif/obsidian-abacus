@@ -313,6 +313,7 @@ export class CanvasRenderer {
       inner,
       counts,
       options.selectedColumn,
+      options.selectedBeadId,
       options.assembly,
     );
   }
@@ -379,7 +380,7 @@ export class CanvasRenderer {
     context.restore();
   }
 
-  drawBeads(context, elapsedTime, inner, counts, selectedColumn, assembly) {
+  drawBeads(context, elapsedTime, inner, counts, selectedColumn, selectedBeadId, assembly) {
     const columnCount = assembly ? assembly.columns.length : COLUMN_COUNT;
     const beadsPerColumn = assembly ? assembly.beadsPerColumn : BEADS_PER_COLUMN;
     const columnSpacing = inner.width / (columnCount + 1);
@@ -459,14 +460,15 @@ export class CanvasRenderer {
           bead.position.x,
           bead.position.y,
           beadRadius,
-          bead.active,
+          bead.dragging ? bead.previewActive : bead.active,
           bead.value,
+          bead.id === selectedBeadId,
         );
       }
     }
   }
 
-  drawBead(context, x, y, radius, active, value) {
+  drawBead(context, x, y, radius, active, value, selected = false) {
     const baseColor = active ? COLORS.bead : COLORS.inactiveBead;
     const shadowColor = active ? COLORS.beadShadow : COLORS.inactiveBeadShadow;
     const bead = context.createRadialGradient(
@@ -488,6 +490,18 @@ export class CanvasRenderer {
     context.strokeStyle = active ? "rgba(255, 222, 169, 0.42)" : "rgba(160, 194, 198, 0.18)";
     context.lineWidth = 1;
     context.stroke();
+
+    if (selected) {
+      context.save();
+      context.beginPath();
+      context.arc(x, y, radius + 4, 0, Math.PI * 2);
+      context.strokeStyle = "rgba(120, 229, 238, 0.92)";
+      context.lineWidth = 1.5;
+      context.shadowColor = COLORS.crystal;
+      context.shadowBlur = 9;
+      context.stroke();
+      context.restore();
+    }
 
     if (active) {
       context.beginPath();

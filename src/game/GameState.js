@@ -109,6 +109,27 @@ export class GameState {
     return true;
   }
 
+  dragBead(beadId, y) {
+    return this.abacus.dragBead(beadId, y);
+  }
+
+  settleBeadDrag(beadId, active = null) {
+    const bead = this.abacus.getBead(beadId);
+    if (!this.abacus.snapBead(beadId, active)) {
+      return false;
+    }
+
+    this.selectedColumn = bead.columnIndex;
+    this.recalculateTotal();
+    this.status = "playing";
+    this.emit("boardChanged");
+    return true;
+  }
+
+  cancelBeadDrag(beadId, active) {
+    this.abacus.snapBead(beadId, active);
+  }
+
   update(deltaTime) {
     this.abacus.update(deltaTime);
   }

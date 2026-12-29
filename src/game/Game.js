@@ -27,6 +27,7 @@ export class Game {
     this.elapsedTime = 0;
     this.active = false;
     this.animationEnabled = true;
+    this.selectedBeadId = this.state.abacus.beads[0].id;
     this.motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
     this.loop = new GameLoop(
       (deltaTime) => this.update(deltaTime),
@@ -43,6 +44,37 @@ export class Game {
         }
       },
       onFocusColumn: (column) => this.state.setSelectedColumn(column),
+      onSelectBead: (beadId) => {
+        this.selectedBeadId = beadId;
+        this.render(0, 0);
+      },
+      onDragBead: (beadId, y) => {
+        this.state.dragBead(beadId, y);
+        this.snapshot = this.state.getSnapshot();
+        if (!this.active || !this.isAnimationAllowed()) {
+          this.render(0, 0);
+        }
+      },
+      onSettleBead: (beadId) => {
+        this.state.settleBeadDrag(beadId);
+        if (!this.isAnimationAllowed()) {
+          this.state.finishAnimations();
+        }
+        this.snapshot = this.state.getSnapshot();
+        if (!this.active || !this.isAnimationAllowed()) {
+          this.render(0, 0);
+        }
+      },
+      onCancelBeadDrag: (beadId, active) => {
+        this.state.cancelBeadDrag(beadId, active);
+        if (!this.isAnimationAllowed()) {
+          this.state.finishAnimations();
+        }
+        this.snapshot = this.state.getSnapshot();
+        if (!this.active || !this.isAnimationAllowed()) {
+          this.render(0, 0);
+        }
+      },
     });
     this.unsubscribe = this.state.subscribe((snapshot, reason) => {
       this.snapshot = snapshot;
@@ -126,6 +158,7 @@ export class Game {
       target: this.snapshot.target,
       total: this.snapshot.total,
       assembly: this.snapshot.assembly,
+      selectedBeadId: this.selectedBeadId,
     });
   }
 

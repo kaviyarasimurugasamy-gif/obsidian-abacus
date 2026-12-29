@@ -484,6 +484,20 @@ canvas {
   box-shadow: 0 7px 30px rgba(0, 0, 0, 0.2);
 }
 
+#game-canvas {
+  cursor: grab;
+  touch-action: none;
+}
+
+#game-canvas.is-dragging {
+  cursor: grabbing;
+}
+
+#game-canvas:focus-visible {
+  outline: 1px solid rgba(120, 229, 238, 0.78);
+  outline-offset: 3px;
+}
+
 .stage-label {
   position: absolute;
   z-index: 1;
