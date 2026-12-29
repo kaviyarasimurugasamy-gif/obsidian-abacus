@@ -1,5 +1,7 @@
 export const CANVAS_WIDTH = 960;
 export const CANVAS_HEIGHT = 540;
+export const COLUMN_COUNT = 7;
+export const BEADS_PER_COLUMN = 5;
 
 export const COLORS = {
   background: "#090b0e",
@@ -11,4 +13,6 @@ export const COLORS = {
   beadShadow: "#6d321f",
   crystal: "#78dce7",
   crystalShadow: "#183f48",
+  inactiveBead: "#506269",
+  inactiveBeadShadow: "#18242a",
 };

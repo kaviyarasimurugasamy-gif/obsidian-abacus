@@ -1,13 +1,16 @@
-import { CANVAS_HEIGHT, CANVAS_WIDTH, COLORS } from "./constants.js";
-
-const COLUMN_COUNT = 7;
-const BEADS_PER_COLUMN = 5;
+import {
+  BEADS_PER_COLUMN,
+  CANVAS_HEIGHT,
+  CANVAS_WIDTH,
+  COLORS,
+  COLUMN_COUNT,
+} from "./constants.js";
 
 export class CanvasRenderer {
-  render(context, elapsedTime = 0) {
+  render(context, elapsedTime = 0, counts = []) {
     context.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
     this.drawBackground(context);
-    this.drawAbacus(context, elapsedTime);
+    this.drawAbacus(context, elapsedTime, counts);
   }
 
   drawBackground(context) {
@@ -46,7 +49,7 @@ export class CanvasRenderer {
     }
   }
 
-  drawAbacus(context, elapsedTime) {
+  drawAbacus(context, elapsedTime, counts) {
     const frame = { x: 118, y: 66, width: 724, height: 408 };
     const glow = 0.12 + Math.sin(elapsedTime / 1800) * 0.025;
 
@@ -74,7 +77,7 @@ export class CanvasRenderer {
 
     this.drawRail(context, inner.x + 12, 150, inner.width - 24);
     this.drawRail(context, inner.x + 12, 344, inner.width - 24);
-    this.drawBeads(context, inner, elapsedTime);
+    this.drawBeads(context, inner, elapsedTime, counts);
   }
 
   drawRail(context, x, y, width) {
@@ -98,7 +101,7 @@ export class CanvasRenderer {
     context.restore();
   }
 
-  drawBeads(context, inner, elapsedTime) {
+  drawBeads(context, inner, elapsedTime, counts) {
     const columnSpacing = inner.width / (COLUMN_COUNT + 1);
     const beadRadius = 19;
     const rowSpacing = 34;
@@ -126,12 +129,15 @@ export class CanvasRenderer {
 
       for (let bead = 0; bead < BEADS_PER_COLUMN; bead += 1) {
         const y = 202 + bead * rowSpacing + sway;
-        this.drawBead(context, x, y, beadRadius);
+        const active = bead >= BEADS_PER_COLUMN - (counts[column] || 0);
+        this.drawBead(context, x, y, beadRadius, active);
       }
     }
   }
 
-  drawBead(context, x, y, radius) {
+  drawBead(context, x, y, radius, active) {
+    const baseColor = active ? COLORS.bead : COLORS.inactiveBead;
+    const shadowColor = active ? COLORS.beadShadow : COLORS.inactiveBeadShadow;
     const bead = context.createRadialGradient(
       x - radius * 0.35,
       y - radius * 0.4,
@@ -140,22 +146,24 @@ export class CanvasRenderer {
       y,
       radius * 1.1,
     );
-    bead.addColorStop(0, "#fff0c8");
-    bead.addColorStop(0.38, COLORS.bead);
-    bead.addColorStop(1, COLORS.beadShadow);
+    bead.addColorStop(0, active ? "#fff0c8" : "#b2c2c2");
+    bead.addColorStop(0.38, baseColor);
+    bead.addColorStop(1, shadowColor);
 
     context.beginPath();
     context.arc(x, y, radius, 0, Math.PI * 2);
     context.fillStyle = bead;
     context.fill();
-    context.strokeStyle = "rgba(255, 222, 169, 0.42)";
+    context.strokeStyle = active ? "rgba(255, 222, 169, 0.42)" : "rgba(160, 194, 198, 0.18)";
     context.lineWidth = 1;
     context.stroke();
 
-    context.beginPath();
-    context.arc(x - radius * 0.34, y - radius * 0.38, radius * 0.16, 0, Math.PI * 2);
-    context.fillStyle = "rgba(255, 249, 232, 0.52)";
-    context.fill();
+    if (active) {
+      context.beginPath();
+      context.arc(x - radius * 0.34, y - radius * 0.38, radius * 0.16, 0, Math.PI * 2);
+      context.fillStyle = "rgba(255, 249, 232, 0.52)";
+      context.fill();
+    }
   }
 
   roundRect(context, x, y, width, height, radius) {

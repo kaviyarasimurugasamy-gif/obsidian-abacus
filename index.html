@@ -15,99 +15,201 @@
 
     <main class="app-shell">
       <header class="site-header">
-        <a class="brand" href="./" aria-label="Obsidian Abacus home">
+        <a class="brand" href="#home" data-screen-target="home" aria-label="Obsidian Abacus home">
           <span class="brand-mark" aria-hidden="true"><span>O</span></span>
           <span class="brand-name">OBSIDIAN <span>ABACUS</span></span>
         </a>
-        <nav class="site-nav" aria-label="Main navigation">
-          <a href="#counting-room">The board</a>
-          <a href="#materials">The materials</a>
-        </nav>
         <span class="header-status"><span aria-hidden="true"></span> REALM OPEN</span>
       </header>
 
-      <section class="hero" aria-labelledby="page-title">
-        <div class="hero-copy">
-          <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> THE COUNTING ROOM <span class="eyebrow-index">/ 001</span></p>
-          <h1 id="page-title">Master the quiet<br>art of <span>counting.</span></h1>
-          <p class="intro-copy">A ritual of focus, cast in obsidian and lit by the last embers of a dying star.</p>
-          <a class="button button-primary" href="#counting-room">
-            <span>Enter the counting room</span>
-            <span class="button-arrow" aria-hidden="true">↗</span>
-          </a>
-        </div>
-        <aside class="hero-artifact" aria-label="The counting ritual">
-          <div class="artifact-orbit" aria-hidden="true">
-            <span class="orbit orbit--outer"></span>
-            <span class="orbit orbit--inner"></span>
-            <span class="orbit-core">✦</span>
+      <nav class="site-nav" aria-label="Main navigation">
+        <button class="nav-button is-active" type="button" data-screen-target="home" aria-current="page">Sanctum</button>
+        <button class="nav-button" type="button" data-screen-target="levels">Levels</button>
+        <button class="nav-button" type="button" data-screen-target="play">Play</button>
+        <button class="nav-button" type="button" data-screen-target="instructions">Instructions</button>
+        <button class="nav-button" type="button" data-screen-target="settings">Settings</button>
+        <button class="nav-button" type="button" data-screen-target="credits">Credits</button>
+      </nav>
+
+      <section class="app-screen is-active" data-screen="home" aria-labelledby="page-title">
+        <section class="hero">
+          <div class="hero-copy">
+            <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> THE COUNTING ROOM <span class="eyebrow-index">/ 001</span></p>
+            <h1 id="page-title">Master the quiet<br>art of <span>counting.</span></h1>
+            <p class="intro-copy">A ritual of focus, cast in obsidian and lit by the last embers of a dying star.</p>
+            <button class="button button-primary" type="button" data-screen-target="levels">
+              <span>Choose your trial</span>
+              <span class="button-arrow" aria-hidden="true">↗</span>
+            </button>
           </div>
-          <p class="artifact-kicker">THE COUNTING RITUAL</p>
-          <p class="artifact-title">Seven rods.<br><span>Endless possibility.</span></p>
-          <span class="artifact-index">NO. 07 <i aria-hidden="true"></i> EST. BEYOND TIME</span>
-        </aside>
+          <aside class="hero-artifact" aria-label="The counting ritual">
+            <div class="artifact-orbit" aria-hidden="true">
+              <span class="orbit orbit--outer"></span>
+              <span class="orbit orbit--inner"></span>
+              <span class="orbit-core">✦</span>
+            </div>
+            <p class="artifact-kicker">THE COUNTING RITUAL</p>
+            <p class="artifact-title">Seven rods.<br><span>Endless possibility.</span></p>
+            <span class="artifact-index">NO. 07 <i aria-hidden="true"></i> EST. BEYOND TIME</span>
+          </aside>
+        </section>
+
+        <section class="home-invitation glass-panel" aria-label="Continue your journey">
+          <div>
+            <p class="panel-kicker">YOUR JOURNEY BEGINS</p>
+            <h2>One bead at a time.</h2>
+          </div>
+          <p>Set the crystals. Find the sum. Let the quiet do the rest.</p>
+          <button class="button button-primary" type="button" data-screen-target="levels">View level paths <span class="button-arrow" aria-hidden="true">→</span></button>
+        </section>
+
+        <section class="materials" aria-label="The materials of the counting room">
+          <article class="material-card material-card--obsidian">
+            <span class="material-icon" aria-hidden="true">◈</span>
+            <div><p class="material-label">THE FOUNDATION</p><h3>Obsidian</h3></div>
+            <span class="material-swatch" aria-hidden="true"></span>
+          </article>
+          <article class="material-card material-card--ember">
+            <span class="material-icon" aria-hidden="true">✴</span>
+            <div><p class="material-label">THE SPARK</p><h3>Lava orange <span>·</span> Golden amber</h3></div>
+            <span class="material-swatch" aria-hidden="true"></span>
+          </article>
+          <article class="material-card material-card--crystal">
+            <span class="material-icon" aria-hidden="true">✧</span>
+            <div><p class="material-label">THE CLARITY</p><h3>Crystal cyan</h3></div>
+            <span class="material-swatch" aria-hidden="true"></span>
+          </article>
+        </section>
       </section>
 
-      <section class="game-panel glass-panel" id="counting-room" aria-labelledby="board-title">
-        <div class="panel-topline">
-          <div class="panel-heading">
-            <span class="panel-emblem" aria-hidden="true">✧</span>
-            <div>
-              <p class="panel-kicker">YOUR SANCTUM</p>
-              <h2 id="board-title">The Ashen Abacus</h2>
+      <section class="app-screen" data-screen="levels" aria-labelledby="levels-title" hidden>
+        <header class="screen-heading">
+          <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> THE PATH OF MASTERY</p>
+          <h1 id="levels-title" tabindex="-1">Choose your <span>trial.</span></h1>
+          <p>Each path is opened by the one before it. Begin with the Ember Trial.</p>
+        </header>
+        <div class="level-grid">
+          <article class="level-card glass-panel">
+            <div class="level-card-top"><span class="level-sigil">I</span><span class="level-tag">AVAILABLE</span></div>
+            <p class="panel-kicker">THE FIRST COUNT</p>
+            <h2>Ember Trial</h2>
+            <p>Gather seven crystals across the rods. Learn the rhythm of the board.</p>
+            <div class="level-objective"><span>YOUR SUM</span><strong>07</strong></div>
+            <button class="button button-primary level-button" type="button" data-level-choice="1">Enter level one <span class="button-arrow" aria-hidden="true">↗</span></button>
+          </article>
+          <article class="level-card glass-panel level-card--locked" id="level-two-card">
+            <div class="level-card-top"><span class="level-sigil level-sigil--cyan">II</span><span class="level-tag level-tag--locked" id="level-two-status">LOCKED</span></div>
+            <p class="panel-kicker">THE SECOND COUNT</p>
+            <h2>Tide of Glass</h2>
+            <p>Carry your focus further. The next trial opens when the first is complete.</p>
+            <div class="level-objective"><span>YOUR SUM</span><strong>23</strong></div>
+            <button class="button button-secondary level-button" type="button" data-level-choice="2" id="level-two-button" disabled aria-describedby="level-two-status">Complete level one to unlock</button>
+          </article>
+        </div>
+        <p class="screen-note" id="level-progress" role="status" aria-live="polite">Complete the Ember Trial to open the second path.</p>
+      </section>
+
+      <section class="app-screen" data-screen="play" aria-labelledby="play-title" hidden>
+        <header class="screen-heading screen-heading--compact">
+          <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> <span id="level-eyebrow">LEVEL 01 / EMBER TRIAL</span></p>
+          <h1 id="play-title" tabindex="-1">Shape the <span>sum.</span></h1>
+          <p>Choose a rod, then set its crystals to match the total.</p>
+        </header>
+        <section class="game-panel glass-panel" aria-label="Abacus challenge">
+          <div class="challenge-bar">
+            <div class="challenge-target"><span>THE REQUIRED SUM</span><strong id="target-value">07</strong></div>
+            <div class="challenge-current"><span>YOUR COUNT</span><strong id="current-value" aria-live="polite">00</strong></div>
+            <div class="challenge-level"><span id="challenge-level-name">EMBER TRIAL</span> <span aria-hidden="true">·</span> <span id="challenge-level-roman">I</span></div>
+          </div>
+          <div class="canvas-frame">
+            <div class="stage-label stage-label--left"><span aria-hidden="true">◇</span> THE VOID / 07 RODS</div>
+            <div class="stage-label stage-label--right">35 CRYSTALS <span aria-hidden="true">◇</span></div>
+            <canvas
+              id="game-canvas"
+              width="960"
+              height="540"
+              role="img"
+              tabindex="0"
+              aria-keyshortcuts="ArrowLeft ArrowRight Enter Space"
+              aria-label="Interactive abacus. Seven columns hold zero to five amber crystals. Use the rod controls below to change a column."
+            >Your browser does not support the HTML canvas element.</canvas>
+          </div>
+          <div class="rod-controls" id="rod-controls" aria-label="Abacus rod controls"></div>
+          <div class="game-actions">
+            <p class="game-feedback" id="game-feedback" role="status" aria-live="polite">Set the crystals to the required sum.</p>
+            <div class="game-action-buttons">
+              <button class="button button-quiet" type="button" id="reset-board">Clear board</button>
+              <button class="button button-primary" type="button" id="check-answer">Check the sum <span class="button-arrow" aria-hidden="true">↗</span></button>
             </div>
           </div>
-          <div class="panel-status">
-            <span class="status-pulse" aria-hidden="true"></span>
-            <span>AWAKENED</span>
-            <span class="status-divider" aria-hidden="true"></span>
-            <span class="panel-meta">BOARD <b>01</b></span>
+        </section>
+      </section>
+
+      <section class="app-screen" data-screen="instructions" aria-labelledby="instructions-title" hidden>
+        <header class="screen-heading">
+          <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> FIELD NOTES</p>
+          <h1 id="instructions-title" tabindex="-1">Learn the <span>ritual.</span></h1>
+          <p>A few simple moves are all it takes to bring the board to life.</p>
+        </header>
+        <div class="instruction-grid">
+          <article class="instruction-card glass-panel"><span class="instruction-number">01</span><h2>Read the target</h2><p>The amber number is the sum you need to build. Level one asks for seven crystals.</p></article>
+          <article class="instruction-card glass-panel"><span class="instruction-number">02</span><h2>Set each rod</h2><p>Choose a rod button to add crystals. Each rod holds zero to five; activate it again at five to clear it. Canvas rods can also be clicked.</p></article>
+          <article class="instruction-card glass-panel"><span class="instruction-number">03</span><h2>Seal your answer</h2><p>When your count matches the target, choose <strong>Check the sum</strong>. A true answer opens the next level.</p></article>
+        </div>
+        <div class="instruction-tip"><span aria-hidden="true">✧</span><p><strong>Keeper's note</strong> — The rod controls work with keyboard, touch, or mouse. Focus a rod and press Enter or Space to add a crystal.</p></div>
+        <button class="button button-primary" type="button" data-screen-target="levels">Choose a level <span class="button-arrow" aria-hidden="true">→</span></button>
+      </section>
+
+      <section class="app-screen" data-screen="settings" aria-labelledby="settings-title" hidden>
+        <header class="screen-heading">
+          <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> TUNE YOUR SANCTUM</p>
+          <h1 id="settings-title" tabindex="-1">Make it <span>yours.</span></h1>
+          <p>Your preferences are saved on this device.</p>
+        </header>
+        <div class="settings-panel glass-panel">
+          <div class="setting-row">
+            <div class="setting-copy"><h2>Master volume</h2><p>Adjust the abacus tones and confirmations.</p></div>
+            <div class="volume-control">
+              <label class="sr-only" for="volume-slider">Master volume</label>
+              <input id="volume-slider" type="range" min="0" max="100" step="1" value="65">
+              <output id="volume-value" for="volume-slider">65%</output>
+              <button class="button button-quiet preview-sound" type="button" id="preview-sound">Preview</button>
+            </div>
           </div>
-        </div>
-
-        <div class="canvas-frame">
-          <div class="stage-label stage-label--left"><span aria-hidden="true">◇</span> THE VOID / 07 RODS</div>
-          <div class="stage-label stage-label--right">35 CRYSTALS <span aria-hidden="true">◇</span></div>
-          <canvas
-            id="game-canvas"
-            width="960"
-            height="540"
-            role="img"
-            aria-label="A dark fantasy abacus with seven columns of five glowing amber crystals"
-          >
-            Your browser does not support the HTML canvas element.
-          </canvas>
-        </div>
-
-        <div class="panel-footer">
-          <p class="board-caption"><span class="caption-glyph" aria-hidden="true">✦</span> A quiet instrument for clear thought.</p>
-          <p class="board-legend">
-            <span><i class="legend-dot legend-dot--amber" aria-hidden="true"></i> AMBER / MEMORY</span>
-            <span><i class="legend-dot legend-dot--cyan" aria-hidden="true"></i> CRYSTAL / FOCUS</span>
-          </p>
+          <div class="setting-row">
+            <div class="setting-copy"><h2>Reduce motion</h2><p>Turn off ambient movement and screen transitions.</p></div>
+            <label class="switch">
+              <input id="reduce-motion" type="checkbox">
+              <span class="switch-track" aria-hidden="true"></span>
+              <span class="sr-only">Reduce motion</span>
+            </label>
+          </div>
+          <div class="setting-row">
+            <div class="setting-copy"><h2>Fullscreen</h2><p>Let the Counting Room fill your display.</p></div>
+            <button class="button button-secondary" type="button" id="fullscreen-button">Enter fullscreen</button>
+          </div>
+          <p class="settings-status" id="settings-status" role="status" aria-live="polite"></p>
         </div>
       </section>
 
-      <section class="materials" id="materials" aria-label="The materials of the counting room">
-        <article class="material-card material-card--obsidian">
-          <span class="material-icon" aria-hidden="true">◈</span>
-          <div><p class="material-label">THE FOUNDATION</p><h3>Obsidian</h3></div>
-          <span class="material-swatch" aria-hidden="true"></span>
-        </article>
-        <article class="material-card material-card--ember">
-          <span class="material-icon" aria-hidden="true">✴</span>
-          <div><p class="material-label">THE SPARK</p><h3>Lava orange <span>·</span> Golden amber</h3></div>
-          <span class="material-swatch" aria-hidden="true"></span>
-        </article>
-        <article class="material-card material-card--crystal">
-          <span class="material-icon" aria-hidden="true">✧</span>
-          <div><p class="material-label">THE CLARITY</p><h3>Crystal cyan</h3></div>
-          <span class="material-swatch" aria-hidden="true"></span>
-        </article>
+      <section class="app-screen" data-screen="credits" aria-labelledby="credits-title" hidden>
+        <header class="screen-heading">
+          <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> BEHIND THE VEIL</p>
+          <h1 id="credits-title" tabindex="-1">Made of <span>embers.</span></h1>
+          <p>A small counting room built for focus, curiosity, and play.</p>
+        </header>
+        <div class="credits-panel glass-panel">
+          <div class="credits-mark" aria-hidden="true">✦</div>
+          <p class="credits-title">OBSIDIAN ABACUS</p>
+          <p class="credits-copy">An independent browser game crafted with HTML5 Canvas, CSS, and JavaScript.</p>
+          <div class="credits-divider"></div>
+          <p class="credits-meta">DESIGN &amp; DEVELOPMENT <span>·</span> THE COUNTING ROOM</p>
+          <p class="credits-footnote">Thank you for spending a little time in this quiet place.</p>
+        </div>
       </section>
 
       <footer class="site-footer">
-        <a class="footer-brand" href="./">OBSIDIAN ABACUS</a>
+        <a class="footer-brand" href="#home" data-screen-target="home">OBSIDIAN ABACUS</a>
         <span>BUILT FOR WHAT'S NEXT <i aria-hidden="true">✦</i></span>
       </footer>
     </main>

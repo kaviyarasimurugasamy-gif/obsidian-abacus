@@ -19,8 +19,9 @@ index.html
 src/
   main.js                 Application entry point
   game/
-    Game.js               Canvas lifecycle, resize handling, animation loop
+    Game.js               Abacus input, canvas lifecycle, animation loop
     CanvasRenderer.js     Abacus scene rendering
+    AudioController.js    Adjustable synthesized game tones
     constants.js          Shared canvas dimensions and game palette
   styles/
     main.css              Design tokens, components, responsive styles
@@ -33,6 +34,10 @@ assets/
 ## Design system
 
 The interface uses obsidian black as its base, lava orange and golden amber for emphasis, and crystal cyan for cool highlights. Shared colors, typography, and panel treatments are defined in `src/styles/main.css`; the canvas palette lives in `src/game/constants.js`.
+
+The app includes Sanctum, level selection, play, instructions, settings, and credits screens. Level-one completion unlocks level two and is saved locally. Volume and reduced-motion preferences are also stored in browser local storage.
+
+In a trial, each of the seven rods holds zero to five crystals. Build the displayed total with the rod buttons or click a rod on the canvas, then check your answer. The Ember Trial target is 7; completing it unlocks the Tide of Glass target of 23.
 
 The layout adapts to narrow screens, provides visible keyboard focus, and honors reduced-motion preferences. Keep interactive elements semantic and reuse the shared tokens and component styles when adding screens or gameplay controls.
 
