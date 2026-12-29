@@ -105,7 +105,8 @@
             <h2>The Forgotten Quarry</h2>
             <p>Learn to slide a bead, balance three columns, then align all seven rods to unseal the quarry ledger.</p>
             <div class="level-objective"><span>YOUR SUM</span><strong>07</strong></div>
-            <button class="button button-primary level-button" type="button" data-level-choice="1">Enter level one <span class="button-arrow" aria-hidden="true">↗</span></button>
+            <p class="level-best-score">PERSONAL BEST <strong id="level-one-best">0000</strong></p>
+            <button class="button button-primary level-button" type="button" data-level-choice="1" id="level-one-button"><span id="level-one-label">Enter level one</span> <span class="button-arrow" aria-hidden="true">↗</span></button>
           </article>
           <article class="level-card glass-panel level-card--locked" id="level-two-card">
             <div class="level-card-top"><span class="level-sigil level-sigil--cyan">II</span><span class="level-tag level-tag--locked" id="level-two-status">LOCKED</span></div>
@@ -113,6 +114,7 @@
             <h2>Tide of Glass</h2>
             <p>Carry your focus further. The next trial opens when the quarry ledger is complete.</p>
             <div class="level-objective"><span>YOUR SUM</span><strong>23</strong></div>
+            <p class="level-best-score">PERSONAL BEST <strong id="level-two-best">0000</strong></p>
             <button class="button button-secondary level-button" type="button" data-level-choice="2" id="level-two-button" disabled aria-describedby="level-two-status">Complete level one to unlock</button>
           </article>
         </div>
@@ -171,6 +173,8 @@
             </ol>
             <h2 id="lesson-stage-title">Slide your first bead</h2>
             <p id="lesson-stage-instruction">Move one bead on Rod 01 until its target reads 1. Drag it down, or select the bead and press Enter. Then check the sum.</p>
+            <button class="lesson-hint-button" type="button" id="lesson-hint-toggle" aria-expanded="false" aria-controls="lesson-hint">Need a hint?</button>
+            <p class="lesson-guide__hint" id="lesson-hint" hidden></p>
           </section>
           <div class="challenge-bar">
             <div class="challenge-target"><span>THE REQUIRED SUM</span><strong id="target-value">07</strong></div>
@@ -184,6 +188,7 @@
               <span class="game-state-overlay__sigil" id="game-overlay-sigil" aria-hidden="true">Ⅱ</span>
               <strong id="game-overlay-title">Trial paused</strong>
               <span id="game-overlay-message">The countdown is held. Resume when you are ready.</span>
+              <span class="game-state-overlay__score" id="game-overlay-score" hidden></span>
             </div>
             <canvas
               id="game-canvas"
@@ -213,7 +218,7 @@
           <p>A few simple moves are all it takes to bring the board to life.</p>
         </header>
         <div class="instruction-grid">
-          <article class="instruction-card glass-panel"><span class="instruction-number">01</span><h2>Read the targets</h2><p>The amber number is the overall sum; the target beneath each rod shows that column's exact value. Match both levels of the puzzle.</p></article>
+          <article class="instruction-card glass-panel"><span class="instruction-number">01</span><h2>Follow the field guide</h2><p>The Forgotten Quarry highlights the bead and rod to work on. Use <strong>Need a hint?</strong> for a nudge; slide the glowing bead itself in the first lesson, then balance three rods and the full ledger.</p></article>
           <article class="instruction-card glass-panel"><span class="instruction-number">02</span><h2>Set each rod</h2><p>Drag a bead down to engage it or back up to rest; it snaps into place without crossing its neighbors. Or choose a rod button to add crystals. Each rod holds zero to five; activate it again at five to clear it.</p></article>
           <article class="instruction-card glass-panel"><span class="instruction-number">03</span><h2>Seal your answer</h2><p>Match every rod's displayed target sum, then choose <strong>Check the sum</strong>. Only a complete, exact board opens the next level.</p></article>
           <article class="instruction-card glass-panel"><span class="instruction-number">04</span><h2>Mind the countdown</h2><p>Each trial lasts two minutes. Pause to hold the clock; when time expires, restart to begin a fresh attempt. Earn 100 points for each balanced rod in each guided puzzle and 10 bonus points for every second left when you seal the ledger. The sound control toggles game tones.</p></article>

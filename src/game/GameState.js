@@ -43,6 +43,8 @@ export class GameState {
             || stage.title.trim().length === 0
             || typeof stage.instruction !== "string"
             || stage.instruction.trim().length === 0
+            || (stage.requiresBeadInteraction !== undefined
+              && typeof stage.requiresBeadInteraction !== "boolean")
             || !Array.isArray(stage.activeColumns)
             || stage.activeColumns.length === 0
             || new Set(stage.activeColumns).size !== stage.activeColumns.length
@@ -101,6 +103,7 @@ export class GameState {
     this.timeRemaining = this.levels[1].timeLimitSeconds;
     this.stageIndex = 0;
     this.earnedScore = 0;
+    this.guidedBeadInteractionDone = false;
     this.selectedColumn = 0;
     this.listeners = new Set();
   }
@@ -132,8 +135,12 @@ export class GameState {
       stageCount: stages ? stages.length : 1,
       stageTitle: puzzle.title ?? "",
       stageInstruction: puzzle.instruction ?? "",
+      requiresBeadInteraction: puzzle.requiresBeadInteraction === true,
+      guidedBeadInteractionDone: this.guidedBeadInteractionDone,
       isGuided: Boolean(stages),
       activeColumns: [...activeColumns],
+      highlightedColumn: stages ? this.getHighlightedColumn(puzzle, columnSums) : null,
+      highlightedBeadId: stages ? this.getHighlightedBeadId(puzzle, columnSums) : null,
       target: puzzle.target,
       timeLimitSeconds: puzzle.timeLimitSeconds,
       timeRemaining: this.timeRemaining,
@@ -176,6 +183,8 @@ export class GameState {
     this.timeRemaining = this.levels[level].timeLimitSeconds;
     this.stageIndex = 0;
     this.earnedScore = 0;
+    this.guidedBeadInteractionDone = false;
+    this.selectedColumn = this.levelStages[level]?.[0].activeColumns[0] ?? 0;
     this.emit("levelChanged");
     return true;
   }
@@ -187,6 +196,8 @@ export class GameState {
     this.timeRemaining = this.levels[this.level].timeLimitSeconds;
     this.stageIndex = 0;
     this.earnedScore = 0;
+    this.guidedBeadInteractionDone = false;
+    this.selectedColumn = this.levelStages[this.level]?.[0].activeColumns[0] ?? 0;
     this.emit("levelRestarted");
   }
 
@@ -228,10 +239,16 @@ export class GameState {
       return false;
     }
     const bead = this.abacus.getBead(beadId);
+    const puzzle = this.levelStages[this.level]?.[this.stageIndex] ?? this.levels[this.level];
+    const completesGuidedAction = puzzle.requiresBeadInteraction === true
+      && beadId === this.getHighlightedBeadId(puzzle);
     if (!this.abacus.toggleBead(beadId, direction)) {
       return false;
     }
 
+    if (completesGuidedAction) {
+      this.guidedBeadInteractionDone = true;
+    }
     this.selectedColumn = bead.columnIndex;
     this.recalculateTotal();
     this.status = "playing";
@@ -251,10 +268,16 @@ export class GameState {
       return false;
     }
     const bead = this.abacus.getBead(beadId);
+    const puzzle = this.levelStages[this.level]?.[this.stageIndex] ?? this.levels[this.level];
+    const completesGuidedAction = puzzle.requiresBeadInteraction === true
+      && beadId === this.getHighlightedBeadId(puzzle);
     if (!this.abacus.snapBead(beadId, active)) {
       return false;
     }
 
+    if (completesGuidedAction) {
+      this.guidedBeadInteractionDone = true;
+    }
     this.selectedColumn = bead.columnIndex;
     this.recalculateTotal();
     this.status = "playing";
@@ -293,6 +316,7 @@ export class GameState {
     this.abacus.clear();
     this.total = 0;
     this.status = "ready";
+    this.guidedBeadInteractionDone = false;
     this.emit("boardChanged");
     return true;
   }
@@ -307,9 +331,17 @@ export class GameState {
     const isCorrect = this.total === puzzle.target
       && columnSums.every((sum, index) => sum === puzzle.columnTargets[index]);
 
+    if (isCorrect && puzzle.requiresBeadInteraction && !this.guidedBeadInteractionDone) {
+      this.status = "playing";
+      this.emit("tutorialHintRequired");
+      return false;
+    }
+
     if (isCorrect && stages && this.stageIndex < stages.length - 1) {
       this.earnedScore += puzzle.activeColumns.length * 100;
       this.stageIndex += 1;
+      this.guidedBeadInteractionDone = false;
+      this.selectedColumn = stages[this.stageIndex].activeColumns[0];
       this.abacus.clear();
       this.total = 0;
       this.status = "ready";
@@ -341,6 +373,35 @@ export class GameState {
 
   recalculateTotal() {
     this.total = this.abacus.getTotal();
+  }
+
+  getHighlightedColumn(puzzle, columnSums = this.abacus.getColumnSums()) {
+    const activeColumns = puzzle.activeColumns
+      ?? Array.from({ length: this.columnCount }, (_, column) => column);
+    const unbalancedColumn = activeColumns.find(
+      (column) => columnSums[column] !== puzzle.columnTargets[column],
+    );
+    if (
+      unbalancedColumn === undefined
+      && puzzle.requiresBeadInteraction
+      && !this.guidedBeadInteractionDone
+    ) {
+      return activeColumns[0];
+    }
+    return unbalancedColumn ?? null;
+  }
+
+  getHighlightedBeadId(puzzle, columnSums = this.abacus.getColumnSums()) {
+    const column = this.getHighlightedColumn(puzzle, columnSums);
+    if (column === null) {
+      return null;
+    }
+
+    const isBelowTarget = columnSums[column] < puzzle.columnTargets[column];
+    const candidates = this.abacus.beads
+      .filter((bead) => bead.columnIndex === column && bead.active !== isBelowTarget)
+      .sort((first, second) => second.index - first.index);
+    return candidates[0]?.id ?? null;
   }
 
   isBoardLocked() {

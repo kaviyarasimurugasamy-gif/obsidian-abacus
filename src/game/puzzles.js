@@ -15,6 +15,7 @@ const LEVEL_ONE_STAGES = Object.freeze([
     target: 1,
     columnTargets: Object.freeze(Array.from({ length: COLUMN_COUNT }, (_, column) => Number(column === 0))),
     activeColumns: Object.freeze([0]),
+    requiresBeadInteraction: true,
   }),
   Object.freeze({
     title: "Balance three columns",

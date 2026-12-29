@@ -60,6 +60,9 @@ export class CanvasRenderer {
       this.drawAtmosphere(context, elapsedTime, calm);
     }
     this.drawAbacus(context, elapsedTime, counts, options);
+    if (options.isTrialComplete) {
+      this.drawCompletionBurst(context, options.completionElapsed);
+    }
   }
 
   drawBackground(context, { calm = false } = {}) {
@@ -338,6 +341,7 @@ export class CanvasRenderer {
       options.selectedColumn,
       options.selectedBeadId,
       options.assembly,
+      options.highlightedBeadId,
     );
     this.drawColumnIndicators(
       context,
@@ -443,7 +447,7 @@ export class CanvasRenderer {
     context.restore();
   }
 
-  drawBeads(context, elapsedTime, inner, counts, selectedColumn, selectedBeadId, assembly) {
+  drawBeads(context, elapsedTime, inner, counts, selectedColumn, selectedBeadId, assembly, highlightedBeadId) {
     const columnCount = assembly ? assembly.columns.length : COLUMN_COUNT;
     const beadsPerColumn = assembly ? assembly.beadsPerColumn : BEADS_PER_COLUMN;
     const columnSpacing = inner.width / (columnCount + 1);
@@ -526,14 +530,28 @@ export class CanvasRenderer {
           bead.dragging ? bead.previewActive : bead.active,
           bead.value,
           bead.id === selectedBeadId,
+          bead.id === highlightedBeadId,
+          elapsedTime,
         );
       }
     }
   }
 
-  drawBead(context, x, y, radius, active, value, selected = false) {
+  drawBead(context, x, y, radius, active, value, selected = false, highlighted = false, elapsedTime = 0) {
     const baseColor = active ? COLORS.bead : COLORS.inactiveBead;
     const shadowColor = active ? COLORS.beadShadow : COLORS.inactiveBeadShadow;
+    if (highlighted) {
+      const pulse = 0.55 + (Math.sin(elapsedTime / 240) + 1) * 0.2;
+      context.save();
+      context.beginPath();
+      context.arc(x, y, radius + 7 + pulse * 2, 0, Math.PI * 2);
+      context.strokeStyle = `rgba(243, 189, 105, ${pulse})`;
+      context.lineWidth = 2;
+      context.shadowColor = COLORS.railHighlight;
+      context.shadowBlur = 10 + pulse * 8;
+      context.stroke();
+      context.restore();
+    }
     const bead = context.createRadialGradient(
       x - radius * 0.35,
       y - radius * 0.4,
@@ -578,6 +596,42 @@ export class CanvasRenderer {
     context.textAlign = "center";
     context.textBaseline = "middle";
     context.fillText(String(value), x, y + 1);
+  }
+
+  drawCompletionBurst(context, elapsedTime) {
+    if (!Number.isFinite(elapsedTime) || elapsedTime < 0 || elapsedTime >= 1800) {
+      return;
+    }
+
+    const progress = elapsedTime / 1800;
+    const fade = 1 - progress;
+    const centerX = CANVAS_WIDTH / 2;
+    const centerY = CANVAS_HEIGHT / 2;
+    context.save();
+    context.globalAlpha = fade * 0.7;
+    context.beginPath();
+    context.arc(centerX, centerY, 26 + progress * 225, 0, Math.PI * 2);
+    context.strokeStyle = "#78e5ee";
+    context.lineWidth = 1.5 + fade;
+    context.shadowColor = "#78e5ee";
+    context.shadowBlur = 18 * fade;
+    context.stroke();
+
+    for (let index = 0; index < 18; index += 1) {
+      const angle = index * 2.399963229728653;
+      const distance = 18 + progress * (105 + (index % 4) * 24);
+      const x = centerX + Math.cos(angle) * distance;
+      const y = centerY + Math.sin(angle) * distance * 0.58;
+      const radius = 1.2 + ((index % 3) * 0.45) * fade;
+      context.globalAlpha = fade * (0.5 + (index % 3) * 0.12);
+      context.fillStyle = index % 2 === 0 ? "#f3bd69" : "#b7f5f2";
+      context.shadowColor = context.fillStyle;
+      context.shadowBlur = 10 * fade;
+      context.beginPath();
+      context.arc(x, y, radius, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.restore();
   }
 
   roundRect(context, x, y, width, height, radius) {

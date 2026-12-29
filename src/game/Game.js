@@ -25,10 +25,11 @@ export class Game {
     this.onStateChange = onStateChange;
     this.renderer = new CanvasRenderer();
     this.elapsedTime = 0;
+    this.completionStartedAt = null;
     this.active = false;
     this.manualPaused = false;
     this.animationEnabled = true;
-    this.selectedBeadId = this.state.abacus.beads[0].id;
+    this.selectedBeadId = this.snapshot.highlightedBeadId ?? this.state.abacus.beads[0].id;
     this.motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
     this.loop = new GameLoop(
       (deltaTime) => this.update(deltaTime),
@@ -95,8 +96,17 @@ export class Game {
         }
       },
     });
+    if (this.snapshot.highlightedBeadId) {
+      this.input.syncFocusedBead(this.snapshot.highlightedBeadId);
+    }
     this.unsubscribe = this.state.subscribe((snapshot, reason) => {
+      const previousStatus = this.snapshot.status;
       this.snapshot = snapshot;
+      if (snapshot.status === "complete" && previousStatus !== "complete") {
+        this.completionStartedAt = this.elapsedTime * 1000;
+      } else if (snapshot.status !== "complete") {
+        this.completionStartedAt = null;
+      }
       if (snapshot.status === "timeup") {
         this.input.cancelDrag();
         this.state.finishAnimations();
@@ -107,7 +117,15 @@ export class Game {
         this.state.finishAnimations();
         this.snapshot = this.state.getSnapshot();
       }
-      this.input.syncFocusedColumn(snapshot.selectedColumn);
+      if (
+        snapshot.highlightedBeadId
+        && ["levelChanged", "levelRestarted", "stageAdvanced"].includes(reason)
+      ) {
+        this.input.syncFocusedBead(snapshot.highlightedBeadId);
+        this.selectedBeadId = snapshot.highlightedBeadId;
+      } else {
+        this.input.syncFocusedColumn(snapshot.selectedColumn);
+      }
       this.onStateChange(snapshot, reason);
       this.render(0, 0);
     });
@@ -224,11 +242,16 @@ export class Game {
       target: this.snapshot.target,
       total: this.snapshot.total,
       isComplete: this.snapshot.isComplete,
+      isTrialComplete: this.snapshot.status === "complete",
       columnTargets: this.snapshot.columnTargets,
       columnSums: this.snapshot.columnSums,
       columnValidation: this.snapshot.columnValidation,
       assembly: this.snapshot.assembly,
       selectedBeadId: this.selectedBeadId,
+      highlightedBeadId: this.snapshot.highlightedBeadId,
+      completionElapsed: this.isAnimationAllowed() && this.completionStartedAt !== null
+        ? this.elapsedTime * 1000 - this.completionStartedAt
+        : null,
       environment: this.snapshot.level === 1 ? "calm" : "standard",
     });
   }

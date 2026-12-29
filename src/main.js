@@ -8,9 +8,11 @@ import { PUZZLES as LEVELS } from "./game/puzzles.js";
 const STORAGE_KEYS = {
   settings: "obsidian-abacus-settings",
   progress: "obsidian-abacus-progress",
+  scores: "obsidian-abacus-scores",
 };
 const DEFAULT_SETTINGS = { volume: 65, reduceMotion: false, muted: false };
 const DEFAULT_PROGRESS = { level1Complete: false, level2Complete: false };
+const DEFAULT_SCORES = { level1Best: 0, level2Best: 0 };
 
 function readStoredValue(key, fallback, isValid) {
   const rawValue = window.localStorage.getItem(key);
@@ -56,6 +58,15 @@ const savedProgress = readStoredValue(
     && typeof value.level2Complete === "boolean",
 );
 savedProgress.level2Complete = savedProgress.level1Complete && savedProgress.level2Complete;
+const bestScores = readStoredValue(
+  STORAGE_KEYS.scores,
+  DEFAULT_SCORES,
+  (value) => value
+    && Number.isSafeInteger(value.level1Best)
+    && value.level1Best >= 0
+    && Number.isSafeInteger(value.level2Best)
+    && value.level2Best >= 0,
+);
 
 const screens = new Map(
   [...document.querySelectorAll("[data-screen]")].map((screen) => [screen.dataset.screen, screen]),
@@ -68,9 +79,12 @@ const currentValue = document.querySelector("#current-value");
 const targetValue = document.querySelector("#target-value");
 const gameFeedback = document.querySelector("#game-feedback");
 const settingsStatus = document.querySelector("#settings-status");
+const levelOneLabel = document.querySelector("#level-one-label");
+const levelOneBest = document.querySelector("#level-one-best");
 const levelTwoButton = document.querySelector("#level-two-button");
 const levelTwoCard = document.querySelector("#level-two-card");
 const levelTwoStatus = document.querySelector("#level-two-status");
+const levelTwoBest = document.querySelector("#level-two-best");
 const volumeSlider = document.querySelector("#volume-slider");
 const volumeValue = document.querySelector("#volume-value");
 const reduceMotionToggle = document.querySelector("#reduce-motion");
@@ -92,11 +106,14 @@ const gameHud = {
   overlaySigil: document.querySelector("#game-overlay-sigil"),
   overlayTitle: document.querySelector("#game-overlay-title"),
   overlayMessage: document.querySelector("#game-overlay-message"),
+  overlayScore: document.querySelector("#game-overlay-score"),
 };
 const lessonGuide = document.querySelector("#lesson-guide");
 const lessonStepCount = document.querySelector("#lesson-step-count");
 const lessonStageTitle = document.querySelector("#lesson-stage-title");
 const lessonStageInstruction = document.querySelector("#lesson-stage-instruction");
+const lessonHintToggle = document.querySelector("#lesson-hint-toggle");
+const lessonHint = document.querySelector("#lesson-hint");
 const lessonSteps = [...document.querySelectorAll("[data-lesson-step]")];
 const stageEnvironmentLabel = document.querySelector("#stage-environment-label");
 const playIntroduction = document.querySelector("#play-introduction");
@@ -115,6 +132,7 @@ const audio = new AudioController(settings.muted ? 0 : settings.volume / 100);
 const gameState = new GameState({ levels: LEVELS, progress: savedProgress });
 const menuScene = new MenuScene(menuCanvas);
 let activeScreen = screens.get("home");
+let activeGuideKey = null;
 
 function saveStoredValue(key, value, statusElement) {
   try {
@@ -132,6 +150,29 @@ function saveStoredValue(key, value, statusElement) {
   }
 }
 
+function saveBestScore(board) {
+  const scoreKey = `level${board.level}Best`;
+  const previousBest = bestScores[scoreKey];
+  if (board.score <= previousBest) {
+    return { saved: true, isNewBest: false, bestScore: previousBest };
+  }
+
+  const nextScores = { ...bestScores, [scoreKey]: board.score };
+  const saved = saveStoredValue(STORAGE_KEYS.scores, nextScores, null);
+  if (saved) {
+    bestScores[scoreKey] = board.score;
+  }
+  return {
+    saved,
+    isNewBest: saved,
+    bestScore: bestScores[scoreKey],
+  };
+}
+
+function formatScore(score) {
+  return score.toLocaleString();
+}
+
 function applyMotionPreference() {
   document.documentElement.classList.toggle("reduce-motion", settings.reduceMotion);
   game.setAnimationEnabled(!settings.reduceMotion);
@@ -140,11 +181,14 @@ function applyMotionPreference() {
 
 function updateLevelSelection() {
   const progress = gameState.getSnapshot().progress;
+  levelOneLabel.textContent = progress.level1Complete ? "Replay level one" : "Enter level one";
+  levelOneBest.textContent = formatScore(bestScores.level1Best).padStart(4, "0");
   levelTwoButton.disabled = !progress.level1Complete;
   levelTwoButton.textContent = progress.level1Complete
     ? "Enter level two"
     : "Unseal the quarry ledger to unlock";
   levelTwoStatus.textContent = progress.level1Complete ? "UNLOCKED" : "LOCKED";
+  levelTwoBest.textContent = formatScore(bestScores.level2Best).padStart(4, "0");
   levelTwoCard.classList.toggle("is-unlocked", progress.level1Complete);
   document.querySelector("#level-progress").textContent = progress.level1Complete
     ? "The quarry ledger is open. Your progress is saved on this device."
@@ -190,6 +234,26 @@ function formatTime(seconds) {
   const minutes = Math.floor(remaining / 60);
   const secondsPart = remaining % 60;
   return `${String(minutes).padStart(2, "0")}:${String(secondsPart).padStart(2, "0")}`;
+}
+
+function getLessonHint(board) {
+  if (board.requiresBeadInteraction && !board.guidedBeadInteractionDone) {
+    return board.isComplete
+      ? "The number is right, but this lesson practices a real bead slide. Move the glowing bead on the abacus, then check again."
+      : "Drag the glowing bead toward the lower rail, or focus it and press Enter. Rod buttons change the count but do not complete this bead-sliding step.";
+  }
+  if (board.isComplete) {
+    return "All targets match. Check the sum to continue.";
+  }
+  if (board.highlightedColumn !== null) {
+    const column = board.highlightedColumn;
+    const current = board.columnSums[column];
+    const target = board.columnTargets[column];
+    return current < target
+      ? `Rod ${String(column + 1).padStart(2, "0")} is next. Add a bead to reach its target of ${target}.`
+      : `Rod ${String(column + 1).padStart(2, "0")} is over its target. Slide one bead back or clear one bead from that rod.`;
+  }
+  return "Compare each rod's sum with its target, then check the total.";
 }
 
 function updateGameHud(board) {
@@ -238,6 +302,13 @@ function updateGameHud(board) {
   gameHud.sound.setAttribute("aria-label", settings.muted ? "Enable game sound" : "Mute game sound");
   gameHud.sound.setAttribute("aria-pressed", String(settings.muted));
   gameHud.sound.classList.toggle("is-muted", settings.muted);
+  const guideKey = `${board.level}:${board.stageIndex}`;
+  if (guideKey !== activeGuideKey) {
+    activeGuideKey = guideKey;
+    lessonHint.hidden = true;
+    lessonHintToggle.setAttribute("aria-expanded", "false");
+    lessonHintToggle.textContent = "Need a hint?";
+  }
   const ledgerUnlocked = board.level === 1 && board.progress.level1Complete;
   const hasCompleted = completed || paused || timeExpired;
   gameHud.overlay.hidden = !hasCompleted;
@@ -257,6 +328,11 @@ function updateGameHud(board) {
       : ledgerUnlocked
         ? "Every rod is balanced. Level two is unlocked and your ledger is saved."
         : "Every target is balanced. Restart to practice this trial again.";
+  gameHud.overlayScore.hidden = !completed;
+  if (completed) {
+    const scoreKey = `level${board.level}Best`;
+    gameHud.overlayScore.textContent = `FINAL ${formatScore(board.score)}  ·  PERSONAL BEST ${formatScore(bestScores[scoreKey])}`;
+  }
   gamePanel.classList.toggle("is-paused", paused);
   gamePanel.classList.toggle("game-panel--calm", board.level === 1);
   stageEnvironmentLabel.textContent = board.level === 1
@@ -273,7 +349,14 @@ function updateGameHud(board) {
       : board.stageTitle;
     lessonStageInstruction.textContent = levelComplete
       ? "You balanced every rod and unsealed the ledger. The next level is now available."
-      : board.stageInstruction;
+      : board.requiresBeadInteraction && !board.guidedBeadInteractionDone
+        ? board.isComplete
+          ? "Your count is correct. Now move the glowing bead itself to finish this practice step, then check the sum."
+          : board.stageInstruction
+        : board.guidedBeadInteractionDone && board.requiresBeadInteraction
+          ? "Good slide. Check the exact total to continue to the next quarry lesson."
+          : board.stageInstruction;
+    lessonHint.textContent = getLessonHint(board);
     for (const step of lessonSteps) {
       const stepIndex = Number(step.dataset.lessonStep);
       const isDone = stepIndex < board.stageIndex || (levelComplete && stepIndex === board.stageIndex);
@@ -363,6 +446,11 @@ function handleBoardChange(board, reason) {
   } else if (reason === "stageAdvanced") {
     gameFeedback.textContent = `Lesson ${board.stageIndex} complete. ${board.stageTitle}: ${board.stageInstruction}`;
     audio.playCue(650, 0.15);
+  } else if (reason === "tutorialHintRequired") {
+    lessonHint.hidden = false;
+    lessonHintToggle.setAttribute("aria-expanded", "true");
+    lessonHintToggle.textContent = "Hide hint";
+    gameFeedback.textContent = "For this lesson, slide the glowing bead itself. Rod controls alone do not complete the bead practice.";
   }
 }
 
@@ -464,6 +552,17 @@ function checkAnswer() {
     return;
   }
   if (!isCorrect) {
+    if (
+      board.isComplete
+      && board.requiresBeadInteraction
+      && !board.guidedBeadInteractionDone
+    ) {
+      lessonHint.hidden = false;
+      lessonHintToggle.setAttribute("aria-expanded", "true");
+      lessonHintToggle.textContent = "Hide hint";
+      gameFeedback.textContent = "The target is right, but this step asks you to slide the highlighted bead itself.";
+      return;
+    }
     const incorrectColumns = board.columnValidation.filter((status) => status === "incorrect").length;
     const rodMessage = incorrectColumns === 1
       ? "1 rod still misses its target."
@@ -476,27 +575,40 @@ function checkAnswer() {
     return;
   }
 
+  let nextProgress = null;
+  let completionMessage;
   if (board.level === 1 && !board.progress.level1Complete) {
-    const nextProgress = { ...board.progress, level1Complete: true };
-    if (!saveStoredValue(STORAGE_KEYS.progress, nextProgress, gameFeedback)) {
+    nextProgress = { ...board.progress, level1Complete: true };
+    if (!saveStoredValue(STORAGE_KEYS.progress, nextProgress, null)) {
       gameFeedback.textContent = "The ledger is balanced, but progress could not be saved. Level two remains locked.";
       return;
     }
-    gameState.setProgress(nextProgress);
-    updateLevelSelection();
-    gameFeedback.textContent = "The Forgotten Quarry ledger is unsealed. Level two is unlocked and saved on this device.";
+    completionMessage = "The Forgotten Quarry ledger is unsealed. Level two is unlocked and your progress is saved.";
   } else if (board.level === 2 && !board.progress.level2Complete) {
-    const nextProgress = { ...board.progress, level2Complete: true };
-    if (!saveStoredValue(STORAGE_KEYS.progress, nextProgress, gameFeedback)) {
+    nextProgress = { ...board.progress, level2Complete: true };
+    if (!saveStoredValue(STORAGE_KEYS.progress, nextProgress, null)) {
       gameFeedback.textContent = "Correct! This victory could not be saved on this device.";
       return;
     }
-    gameState.setProgress(nextProgress);
-    gameFeedback.textContent = "The Tide of Glass is mastered. Your victory is saved on this device.";
+    completionMessage = "The Tide of Glass is mastered. Your progress is saved on this device.";
+  } else if (board.level === 1) {
+    completionMessage = "The quarry ledger remains open. Level one is ready to replay.";
   } else {
-    gameFeedback.textContent = `A perfect count. ${LEVELS[board.level].name} is complete.`;
+    completionMessage = `${LEVELS[board.level].name} is complete.`;
   }
 
+  const scoreRecord = saveBestScore(board);
+  if (nextProgress) {
+    gameState.setProgress(nextProgress);
+  }
+  updateLevelSelection();
+  updateGameHud(gameState.getSnapshot());
+  const scoreMessage = scoreRecord.saved
+    ? scoreRecord.isNewBest
+      ? ` Final score ${formatScore(board.score)} — a new personal best!`
+      : ` Final score ${formatScore(board.score)}. Personal best: ${formatScore(scoreRecord.bestScore)}.`
+    : ` Final score ${formatScore(board.score)}; the personal best could not be saved.`;
+  gameFeedback.textContent = `${completionMessage}${scoreMessage}`;
   audio.playCue(740, 0.22);
 }
 
@@ -558,6 +670,12 @@ resetBoardButton.addEventListener("click", () => {
   audio.playCue(330, 0.1);
 });
 checkAnswerButton.addEventListener("click", checkAnswer);
+lessonHintToggle.addEventListener("click", () => {
+  const isExpanded = lessonHintToggle.getAttribute("aria-expanded") === "true";
+  lessonHint.hidden = isExpanded;
+  lessonHintToggle.setAttribute("aria-expanded", String(!isExpanded));
+  lessonHintToggle.textContent = isExpanded ? "Need a hint?" : "Hide hint";
+});
 gameHud.pause.addEventListener("click", () => {
   const shouldPause = !game.isPaused;
   if (!game.setPaused(shouldPause)) {

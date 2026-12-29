@@ -237,6 +237,13 @@ export class InputManager {
     this.updateAccessibleLabel();
   }
 
+  syncFocusedBead(beadId) {
+    const bead = this.abacus.getBead(beadId);
+    this.focusedColumn = bead.columnIndex;
+    this.selectedBeadId = bead.id;
+    this.updateAccessibleLabel();
+  }
+
   canvasPoint(event) {
     return clientPointToCanvas(
       event.clientX,
