@@ -41,6 +41,7 @@ export class GameState {
     this.level = 1;
     this.total = 0;
     this.status = "ready";
+    this.timeRemaining = this.levels[1].timeLimitSeconds;
     this.selectedColumn = 0;
     this.listeners = new Set();
   }
@@ -56,14 +57,24 @@ export class GameState {
   getSnapshot() {
     const puzzle = this.levels[this.level];
     const columnSums = this.abacus.getColumnSums();
-    const isComplete = columnSums.every((sum, index) => sum === puzzle.columnTargets[index]);
+    const balancedColumns = columnSums.reduce(
+      (count, sum, index) => count + Number(sum === puzzle.columnTargets[index]),
+      0,
+    );
+    const isComplete = balancedColumns === this.columnCount;
     return {
       level: this.level,
       target: puzzle.target,
+      timeLimitSeconds: puzzle.timeLimitSeconds,
+      timeRemaining: this.timeRemaining,
       beads: this.abacus.getColumnCounts(),
       assembly: this.abacus.getSnapshot(),
       columnTargets: [...puzzle.columnTargets],
       columnSums,
+      balancedColumns,
+      progressPercent: Math.round((balancedColumns / this.columnCount) * 100),
+      score: balancedColumns * 100
+        + (this.status === "complete" ? Math.ceil(this.timeRemaining) * 10 : 0),
       columnValidation: columnSums.map((sum, index) => {
         if (this.status === "ready") {
           return "pending";
@@ -91,8 +102,17 @@ export class GameState {
     this.abacus.clear();
     this.total = 0;
     this.status = "ready";
+    this.timeRemaining = this.levels[level].timeLimitSeconds;
     this.emit("levelChanged");
     return true;
+  }
+
+  restartLevel() {
+    this.abacus.clear();
+    this.total = 0;
+    this.status = "ready";
+    this.timeRemaining = this.levels[this.level].timeLimitSeconds;
+    this.emit("levelRestarted");
   }
 
   setSelectedColumn(column) {
@@ -105,6 +125,9 @@ export class GameState {
   }
 
   addBead(column) {
+    if (this.isBoardLocked()) {
+      return false;
+    }
     this.validateColumn(column);
     this.selectedColumn = column;
     this.abacus.cycleColumn(column);
@@ -114,6 +137,9 @@ export class GameState {
   }
 
   removeBead(column) {
+    if (this.isBoardLocked()) {
+      return false;
+    }
     this.validateColumn(column);
     this.selectedColumn = column;
     this.abacus.removeBead(column);
@@ -123,6 +149,9 @@ export class GameState {
   }
 
   toggleBead(beadId, direction = 1) {
+    if (this.isBoardLocked()) {
+      return false;
+    }
     const bead = this.abacus.getBead(beadId);
     if (!this.abacus.toggleBead(beadId, direction)) {
       return false;
@@ -136,10 +165,16 @@ export class GameState {
   }
 
   dragBead(beadId, y) {
+    if (this.isBoardLocked()) {
+      return this.abacus.getBead(beadId).position.y;
+    }
     return this.abacus.dragBead(beadId, y);
   }
 
   settleBeadDrag(beadId, active = null) {
+    if (this.isBoardLocked()) {
+      return false;
+    }
     const bead = this.abacus.getBead(beadId);
     if (!this.abacus.snapBead(beadId, active)) {
       return false;
@@ -158,6 +193,18 @@ export class GameState {
 
   update(deltaTime) {
     this.abacus.update(deltaTime);
+    if (this.status === "complete" || this.status === "timeup") {
+      return;
+    }
+
+    const previousSecond = Math.ceil(this.timeRemaining);
+    this.timeRemaining = Math.max(0, this.timeRemaining - deltaTime);
+    if (this.timeRemaining === 0) {
+      this.status = "timeup";
+      this.emit("timeUp");
+    } else if (Math.ceil(this.timeRemaining) !== previousSecond) {
+      this.emit("timerChanged");
+    }
   }
 
   finishAnimations() {
@@ -165,13 +212,20 @@ export class GameState {
   }
 
   clearBoard() {
+    if (this.isBoardLocked()) {
+      return false;
+    }
     this.abacus.clear();
     this.total = 0;
     this.status = "ready";
     this.emit("boardChanged");
+    return true;
   }
 
   checkAnswer() {
+    if (this.status === "timeup") {
+      return false;
+    }
     const puzzle = this.levels[this.level];
     const columnSums = this.abacus.getColumnSums();
     const isCorrect = this.total === puzzle.target
@@ -200,6 +254,10 @@ export class GameState {
 
   recalculateTotal() {
     this.total = this.abacus.getTotal();
+  }
+
+  isBoardLocked() {
+    return this.status === "timeup" || this.status === "complete";
   }
 
   emit(reason) {

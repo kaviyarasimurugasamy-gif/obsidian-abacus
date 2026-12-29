@@ -12,6 +12,7 @@ export const PUZZLES = Object.freeze({
     name: "Ember Trial",
     roman: "I",
     target: 7,
+    timeLimitSeconds: 120,
     columnTargets: Object.freeze([1, 1, 1, 1, 1, 1, 1]),
     beadValues: UNIT_BEAD_VALUES,
   }),
@@ -19,6 +20,7 @@ export const PUZZLES = Object.freeze({
     name: "Tide of Glass",
     roman: "II",
     target: 23,
+    timeLimitSeconds: 120,
     columnTargets: Object.freeze([3, 3, 3, 3, 3, 3, 5]),
     beadValues: UNIT_BEAD_VALUES,
   }),
@@ -71,6 +73,10 @@ function distributeTarget(target, reachableSums) {
 export function normalizePuzzleConfig(puzzle, columnCount, beadsPerColumn) {
   if (!puzzle || typeof puzzle !== "object") {
     throw new TypeError("Each puzzle must be a configuration object.");
+  }
+  const timeLimitSeconds = puzzle.timeLimitSeconds ?? 120;
+  if (!Number.isSafeInteger(timeLimitSeconds) || timeLimitSeconds <= 0) {
+    throw new RangeError("Puzzle timeLimitSeconds must be a positive safe integer.");
   }
 
   const beadValues = puzzle.beadValues ?? Array.from(
@@ -140,6 +146,7 @@ export function normalizePuzzleConfig(puzzle, columnCount, beadsPerColumn) {
   return {
     ...puzzle,
     target: target ?? columnTargetTotal,
+    timeLimitSeconds,
     columnTargets: [...columnTargets],
     beadValues: normalizedBeadValues,
   };

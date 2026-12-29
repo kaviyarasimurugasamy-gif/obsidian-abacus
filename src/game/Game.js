@@ -26,6 +26,7 @@ export class Game {
     this.renderer = new CanvasRenderer();
     this.elapsedTime = 0;
     this.active = false;
+    this.manualPaused = false;
     this.animationEnabled = true;
     this.selectedBeadId = this.state.abacus.beads[0].id;
     this.motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -35,20 +36,35 @@ export class Game {
     );
     this.input = new InputManager(canvas, {
       abacus: this.state.abacus,
-      onActivateBead: (beadId, direction) => this.state.toggleBead(beadId, direction),
+      onActivateBead: (beadId, direction) => (
+        this.isInputLocked() ? false : this.state.toggleBead(beadId, direction)
+      ),
       onActivateColumn: (column, direction) => {
+        if (this.isInputLocked()) {
+          return;
+        }
         if (direction > 0) {
           this.state.addBead(column);
         } else {
           this.state.removeBead(column);
         }
       },
-      onFocusColumn: (column) => this.state.setSelectedColumn(column),
+      onFocusColumn: (column) => {
+        if (!this.isInputLocked()) {
+          this.state.setSelectedColumn(column);
+        }
+      },
       onSelectBead: (beadId) => {
+        if (this.isInputLocked()) {
+          return;
+        }
         this.selectedBeadId = beadId;
         this.render(0, 0);
       },
       onDragBead: (beadId, y) => {
+        if (this.isInputLocked()) {
+          return;
+        }
         this.state.dragBead(beadId, y);
         this.snapshot = this.state.getSnapshot();
         if (!this.active || !this.isAnimationAllowed()) {
@@ -56,6 +72,9 @@ export class Game {
         }
       },
       onSettleBead: (beadId) => {
+        if (this.isInputLocked()) {
+          return;
+        }
         this.state.settleBeadDrag(beadId);
         if (!this.isAnimationAllowed()) {
           this.state.finishAnimations();
@@ -78,6 +97,12 @@ export class Game {
     });
     this.unsubscribe = this.state.subscribe((snapshot, reason) => {
       this.snapshot = snapshot;
+      if (snapshot.status === "timeup") {
+        this.input.cancelDrag();
+        this.state.finishAnimations();
+        this.snapshot = this.state.getSnapshot();
+        this.loop.pause();
+      }
       if (!this.isAnimationAllowed()) {
         this.state.finishAnimations();
         this.snapshot = this.state.getSnapshot();
@@ -113,6 +138,38 @@ export class Game {
     this.loop.pause();
   }
 
+  get isPaused() {
+    return this.manualPaused;
+  }
+
+  setPaused(paused) {
+    if (typeof paused !== "boolean") {
+      throw new TypeError("Game pause state must be a boolean.");
+    }
+    if (this.state.isBoardLocked()) {
+      return false;
+    }
+    this.manualPaused = paused;
+    if (paused) {
+      this.input.cancelDrag();
+      this.state.finishAnimations();
+      this.snapshot = this.state.getSnapshot();
+    }
+    this.updateLoopState();
+    return true;
+  }
+
+  togglePause() {
+    return this.setPaused(!this.manualPaused);
+  }
+
+  restart() {
+    this.manualPaused = false;
+    this.state.restartLevel();
+    this.snapshot = this.state.getSnapshot();
+    this.updateLoopState();
+  }
+
   stop() {
     this.pause();
     this.resizeObserver.disconnect();
@@ -131,7 +188,12 @@ export class Game {
   }
 
   updateLoopState() {
-    if (!this.active || !this.isAnimationAllowed()) {
+    if (
+      !this.active
+      || this.manualPaused
+      || this.snapshot.status === "timeup"
+      || !this.isAnimationAllowed()
+    ) {
       this.loop.pause();
       this.render(0, 0);
       return;
@@ -141,6 +203,10 @@ export class Game {
 
   isAnimationAllowed() {
     return this.animationEnabled && !this.motionPreference.matches;
+  }
+
+  isInputLocked() {
+    return this.manualPaused || this.state.isBoardLocked();
   }
 
   update(deltaTime) {
