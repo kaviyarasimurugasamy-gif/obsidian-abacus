@@ -1,9 +1,19 @@
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from "./constants.js";
 import { CanvasRenderer } from "./CanvasRenderer.js";
+import { EXPLORER_OBSTACLES, Explorer } from "./Explorer.js";
 
 const MENU_BEADS = [4, 2, 5, 3, 4, 2, 5];
 const PARTICLE_COUNT = 58;
-
+const KEY_DIRECTIONS = {
+  arrowup: "up",
+  w: "up",
+  arrowdown: "down",
+  s: "down",
+  arrowleft: "left",
+  a: "left",
+  arrowright: "right",
+  d: "right",
+};
 export class MenuScene {
   constructor(canvas) {
     this.canvas = canvas;
@@ -13,6 +23,15 @@ export class MenuScene {
     }
 
     this.renderer = new CanvasRenderer();
+    this.explorer = new Explorer();
+    this.pressedKeys = new Set();
+    this.pointerDirections = new Map();
+    this.tapDirections = new Map();
+    this.tapTimeouts = new Set();
+    this.directionControls = document.querySelector("#explorer-controls");
+    if (!this.directionControls) {
+      throw new Error('The explorer direction controls "#explorer-controls" were not found.');
+    }
     this.particles = Array.from({ length: PARTICLE_COUNT }, (_, index) => ({
       x: Math.random() * CANVAS_WIDTH,
       y: Math.random() * CANVAS_HEIGHT,
@@ -24,8 +43,22 @@ export class MenuScene {
     }));
     this.frameId = null;
     this.startedAt = performance.now();
+    this.lastFrameTime = this.startedAt;
     this.animationEnabled = true;
     this.active = false;
+    this.handleKeyDown = (event) => this.onKeyDown(event);
+    this.handleKeyUp = (event) => this.onKeyUp(event);
+    this.handleWindowBlur = () => this.clearInput();
+    this.handlePointerDown = (event) => this.onDirectionPointerDown(event);
+    this.handlePointerEnd = (event) => this.onDirectionPointerEnd(event);
+    this.handleDirectionClick = (event) => this.onDirectionClick(event);
+    window.addEventListener("keydown", this.handleKeyDown);
+    window.addEventListener("keyup", this.handleKeyUp);
+    window.addEventListener("blur", this.handleWindowBlur);
+    this.directionControls.addEventListener("pointerdown", this.handlePointerDown);
+    this.directionControls.addEventListener("click", this.handleDirectionClick);
+    window.addEventListener("pointerup", this.handlePointerEnd);
+    window.addEventListener("pointercancel", this.handlePointerEnd);
     this.motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
     this.handleMotionPreferenceChange = () => this.updateLoopState();
     this.motionPreference.addEventListener("change", this.handleMotionPreferenceChange);
@@ -40,11 +73,13 @@ export class MenuScene {
     }
     this.active = true;
     this.startedAt = performance.now();
+    this.lastFrameTime = this.startedAt;
     this.updateLoopState();
   }
 
   pause() {
     this.active = false;
+    this.clearInput();
     if (this.frameId !== null) {
       cancelAnimationFrame(this.frameId);
       this.frameId = null;
@@ -53,6 +88,13 @@ export class MenuScene {
 
   stop() {
     this.pause();
+    window.removeEventListener("keydown", this.handleKeyDown);
+    window.removeEventListener("keyup", this.handleKeyUp);
+    window.removeEventListener("blur", this.handleWindowBlur);
+    this.directionControls.removeEventListener("pointerdown", this.handlePointerDown);
+    this.directionControls.removeEventListener("click", this.handleDirectionClick);
+    window.removeEventListener("pointerup", this.handlePointerEnd);
+    window.removeEventListener("pointercancel", this.handlePointerEnd);
     this.resizeObserver.disconnect();
     this.motionPreference.removeEventListener("change", this.handleMotionPreferenceChange);
   }
@@ -63,9 +105,9 @@ export class MenuScene {
   }
 
   updateLoopState() {
-    if (this.active && this.animationEnabled && !this.motionPreference.matches) {
+    if (this.shouldRunLoop()) {
       if (this.frameId === null) {
-        this.startedAt = performance.now();
+        this.lastFrameTime = performance.now();
         this.frameId = requestAnimationFrame((time) => this.tick(time));
       }
       return;
@@ -99,17 +141,22 @@ export class MenuScene {
 
   tick(time) {
     this.frameId = null;
-    if (!this.active || !this.animationEnabled || this.motionPreference.matches) {
+    if (!this.active) {
       this.render(time);
       return;
     }
+
+    const deltaTime = Math.min(Math.max((time - this.lastFrameTime) / 1000, 0), 0.05);
+    this.lastFrameTime = time;
+    this.explorer.update(deltaTime, this.getDirection(), this.isAmbientMotionEnabled());
     this.render(time);
-    this.frameId = requestAnimationFrame((nextTime) => this.tick(nextTime));
+    if (this.shouldRunLoop()) {
+      this.frameId = requestAnimationFrame((nextTime) => this.tick(nextTime));
+    }
   }
 
   render(time) {
-    const systemReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const elapsedTime = this.animationEnabled && !systemReducedMotion
+    const elapsedTime = this.isAmbientMotionEnabled()
       ? time - this.startedAt
       : 0;
     this.context.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
@@ -118,7 +165,140 @@ export class MenuScene {
       clear: false,
       drawBackground: false,
     });
+    this.drawQuarryRocks();
+    this.explorer.render(this.context, elapsedTime / 1000, this.isAmbientMotionEnabled());
     this.drawForegroundSparks(elapsedTime);
+  }
+
+  shouldRunLoop() {
+    return this.active && (this.isAmbientMotionEnabled() || this.explorer.isMoving);
+  }
+
+  isAmbientMotionEnabled() {
+    return this.animationEnabled && !this.motionPreference.matches;
+  }
+
+  onKeyDown(event) {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!this.active || (target && target.closest("input, textarea, select, [contenteditable='true']"))) {
+      return;
+    }
+
+    const key = event.key.toLowerCase();
+    if (!KEY_DIRECTIONS[key]) {
+      return;
+    }
+    if (key.startsWith("arrow")) {
+      event.preventDefault();
+    }
+    this.pressedKeys.add(key);
+    this.syncExplorerInput();
+  }
+
+  onKeyUp(event) {
+    if (this.pressedKeys.delete(event.key.toLowerCase())) {
+      this.syncExplorerInput();
+    }
+  }
+
+  onDirectionPointerDown(event) {
+    const target = event.target instanceof Element ? event.target : null;
+    const button = target && target.closest("[data-explorer-direction]");
+    if (!button || !this.active) {
+      return;
+    }
+    event.preventDefault();
+    button.setPointerCapture(event.pointerId);
+    this.pointerDirections.set(event.pointerId, button.dataset.explorerDirection);
+    this.syncExplorerInput();
+  }
+
+  onDirectionPointerEnd(event) {
+    if (this.pointerDirections.delete(event.pointerId)) {
+      this.syncExplorerInput();
+    }
+  }
+
+  onDirectionClick(event) {
+    if (event.detail !== 0 || !this.active) {
+      return;
+    }
+    const target = event.target instanceof Element ? event.target : null;
+    const button = target && target.closest("[data-explorer-direction]");
+    if (!button) {
+      return;
+    }
+
+    const direction = button.dataset.explorerDirection;
+    const previousTimeout = this.tapDirections.get(direction);
+    if (previousTimeout) {
+      window.clearTimeout(previousTimeout);
+      this.tapTimeouts.delete(previousTimeout);
+    }
+    const timeout = window.setTimeout(() => {
+      this.tapDirections.delete(direction);
+      this.tapTimeouts.delete(timeout);
+      this.syncExplorerInput();
+    }, 180);
+    this.tapDirections.set(direction, timeout);
+    this.tapTimeouts.add(timeout);
+    this.syncExplorerInput();
+  }
+
+  getDirection() {
+    const directions = new Set([
+      ...[...this.pressedKeys].map((key) => KEY_DIRECTIONS[key]),
+      ...this.pointerDirections.values(),
+      ...this.tapDirections.keys(),
+    ]);
+    return {
+      x: Number(directions.has("right")) - Number(directions.has("left")),
+      y: Number(directions.has("down")) - Number(directions.has("up")),
+    };
+  }
+
+  syncExplorerInput() {
+    this.explorer.update(0, this.getDirection(), this.isAmbientMotionEnabled());
+    this.updateLoopState();
+  }
+
+  clearInput() {
+    this.pressedKeys.clear();
+    this.pointerDirections.clear();
+    this.tapDirections.clear();
+    for (const timeout of this.tapTimeouts) {
+      window.clearTimeout(timeout);
+    }
+    this.tapTimeouts.clear();
+    this.explorer.stop();
+    this.updateLoopState();
+  }
+
+  drawQuarryRocks() {
+    for (const rock of EXPLORER_OBSTACLES) {
+      const { x, y, width, height } = rock;
+      this.context.save();
+      this.context.shadowColor = "rgba(255, 104, 51, 0.42)";
+      this.context.shadowBlur = 9;
+      const stone = this.context.createLinearGradient(x, y, x + width, y + height);
+      stone.addColorStop(0, "#574039");
+      stone.addColorStop(0.52, "#29262a");
+      stone.addColorStop(1, "#17171b");
+      this.context.fillStyle = stone;
+      this.context.strokeStyle = "rgba(224, 153, 94, 0.42)";
+      this.context.lineWidth = 1;
+      this.context.beginPath();
+      this.context.moveTo(x + 2, y + height * 0.8);
+      this.context.lineTo(x + width * 0.19, y + height * 0.2);
+      this.context.lineTo(x + width * 0.62, y);
+      this.context.lineTo(x + width - 2, y + height * 0.44);
+      this.context.lineTo(x + width - 4, y + height);
+      this.context.lineTo(x + 4, y + height);
+      this.context.closePath();
+      this.context.fill();
+      this.context.stroke();
+      this.context.restore();
+    }
   }
 
   drawParticles(elapsedTime) {

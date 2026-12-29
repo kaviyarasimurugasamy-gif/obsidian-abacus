@@ -1941,6 +1941,65 @@ html.reduce-motion *::after {
   padding: clamp(38px, 5.3vw, 72px) 0 35px 5.7%;
 }
 
+.explorer-controls {
+  display: none;
+  grid-template-areas:
+    "label label label"
+    ". up ."
+    "left . right"
+    ". down .";
+  grid-template-columns: repeat(3, 34px);
+  grid-template-rows: 12px repeat(3, 34px);
+  gap: 3px;
+  width: max-content;
+  margin: 14px 0 0 auto;
+  touch-action: none;
+}
+
+.explorer-controls-label {
+  grid-area: label;
+  align-self: end;
+  color: rgba(215, 201, 177, 0.6);
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.13em;
+  text-align: right;
+}
+
+.explorer-control {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(120, 229, 238, 0.22);
+  border-radius: 5px;
+  background: rgba(12, 16, 20, 0.78);
+  color: #b7edf0;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: none;
+  transition: border-color 150ms ease, background 150ms ease, color 150ms ease;
+}
+
+.explorer-control:hover,
+.explorer-control:active {
+  border-color: rgba(120, 229, 238, 0.72);
+  background: rgba(33, 66, 70, 0.88);
+  color: #fff;
+}
+
+.explorer-control:focus-visible {
+  outline: 2px solid #78dce7;
+  outline-offset: 2px;
+}
+
+.explorer-control--up { grid-area: up; }
+.explorer-control--down { grid-area: down; }
+.explorer-control--left { grid-area: left; }
+.explorer-control--right { grid-area: right; }
+
 .menu-eyebrow,
 .menu-footnote,
 .menu-choice-copy small {
@@ -2201,6 +2260,10 @@ html.reduce-motion *::after {
 
   .menu-actions {
     width: min(100%, 330px);
+  }
+
+  .explorer-controls {
+    display: grid;
   }
 }
 

@@ -26,7 +26,8 @@ src/
     collision.js          Reusable point, rectangle, and circle tests
     CanvasRenderer.js     Cached background and abacus drawing
     AudioController.js    Adjustable synthesized game tones
-    MenuScene.js          Quarry atmosphere, animated abacus, ember particles
+    MenuScene.js          Quarry atmosphere, explorer input, ember particles
+    Explorer.js           Animated explorer movement, facing, and rock collisions
     constants.js          Shared canvas dimensions and game palette
   styles/
     main.css              Design tokens, components, responsive styles
@@ -45,6 +46,8 @@ The app includes the cinematic main menu, level selection, play, instructions, s
 In a trial, each of the seven rods holds zero to five crystals. Build the displayed total with the rod buttons or click a rod on the canvas, then check your answer. The Ember Trial target is 7; completing it unlocks the Tide of Glass target of 23.
 
 The reusable game engine uses a fixed 60 Hz simulation step with capped frame deltas, a centralized observable game state, device-pixel-ratio-aware resizing, and shared pointer hit tests. Pointer Events cover mouse, pen, and touch; the canvas also supports arrow-key rod selection and Enter/Space activation. Both playable levels use the same engine and renderer.
+
+The main-menu explorer moves smoothly with the arrow keys or WASD, idles with subtle breathing and lantern animation, and collides with quarry rocks and world boundaries. Smaller screens provide hold-to-move directional controls.
 
 The layout adapts to narrow screens, provides visible keyboard focus, and honors reduced-motion preferences. Keep interactive elements semantic and reuse the shared tokens and component styles when adding screens or gameplay controls.
 
