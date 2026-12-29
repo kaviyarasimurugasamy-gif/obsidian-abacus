@@ -30,6 +30,13 @@ export class CanvasRenderer {
     if (!calmBackgroundContext) {
       throw new Error("A 2D context could not be created for the calm quarry background.");
     }
+    this.depthsBackgroundCanvas = document.createElement("canvas");
+    this.depthsBackgroundCanvas.width = CANVAS_WIDTH;
+    this.depthsBackgroundCanvas.height = CANVAS_HEIGHT;
+    const depthsBackgroundContext = this.depthsBackgroundCanvas.getContext("2d");
+    if (!depthsBackgroundContext) {
+      throw new Error("A 2D context could not be created for the Shattered Depths background.");
+    }
     this.ashParticles = Array.from({ length: 16 }, () => {
       const band = QUARRY_ASH_BANDS[Math.floor(Math.random() * QUARRY_ASH_BANDS.length)];
       return {
@@ -48,6 +55,7 @@ export class CanvasRenderer {
     this.calmAshParticles = this.ashParticles.slice(0, 6);
     this.drawBackground(backgroundContext);
     this.drawBackground(calmBackgroundContext, { calm: true });
+    this.drawDepthsBackground(depthsBackgroundContext);
   }
 
   render(context, elapsedTime = 0, counts = [], options = {}) {
@@ -55,9 +63,13 @@ export class CanvasRenderer {
       context.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
     }
     if (options.drawBackground !== false) {
-      const calm = options.environment === "calm";
-      context.drawImage(calm ? this.calmBackgroundCanvas : this.backgroundCanvas, 0, 0);
-      this.drawAtmosphere(context, elapsedTime, calm);
+      const background = options.environment === "calm"
+        ? this.calmBackgroundCanvas
+        : options.environment === "depths"
+          ? this.depthsBackgroundCanvas
+          : this.backgroundCanvas;
+      context.drawImage(background, 0, 0);
+      this.drawAtmosphere(context, elapsedTime, options.environment);
     }
     this.drawAbacus(context, elapsedTime, counts, options);
     if (options.isTrialComplete) {
@@ -101,6 +113,151 @@ export class CanvasRenderer {
     }
 
     this.drawQuarryEnvironment(context, { calm });
+  }
+
+  drawDepthsBackground(context) {
+    const darkness = context.createLinearGradient(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    darkness.addColorStop(0, "#17121c");
+    darkness.addColorStop(0.42, "#0b0c13");
+    darkness.addColorStop(1, "#080a0f");
+    context.fillStyle = darkness;
+    context.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+    const abyss = context.createRadialGradient(484, 276, 24, 484, 276, 510);
+    abyss.addColorStop(0, "rgba(4, 6, 12, 0.96)");
+    abyss.addColorStop(0.58, "rgba(17, 14, 24, 0.65)");
+    abyss.addColorStop(1, "rgba(87, 43, 36, 0.12)");
+    context.fillStyle = abyss;
+    context.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+    const wall = context.createLinearGradient(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    wall.addColorStop(0, "#27212a");
+    wall.addColorStop(0.45, "#14131a");
+    wall.addColorStop(1, "#100f15");
+    context.fillStyle = wall;
+    context.beginPath();
+    context.moveTo(0, 0);
+    context.lineTo(224, 0);
+    context.lineTo(171, 37);
+    context.lineTo(194, 77);
+    context.lineTo(139, 120);
+    context.lineTo(164, 177);
+    context.lineTo(121, 218);
+    context.lineTo(152, 270);
+    context.lineTo(106, 317);
+    context.lineTo(143, 374);
+    context.lineTo(95, 424);
+    context.lineTo(128, 476);
+    context.lineTo(76, 540);
+    context.lineTo(0, 540);
+    context.closePath();
+    context.fill();
+    context.beginPath();
+    context.moveTo(CANVAS_WIDTH, 0);
+    context.lineTo(736, 0);
+    context.lineTo(789, 37);
+    context.lineTo(766, 77);
+    context.lineTo(821, 120);
+    context.lineTo(796, 177);
+    context.lineTo(839, 218);
+    context.lineTo(808, 270);
+    context.lineTo(854, 317);
+    context.lineTo(817, 374);
+    context.lineTo(865, 424);
+    context.lineTo(832, 476);
+    context.lineTo(884, 540);
+    context.lineTo(CANVAS_WIDTH, 540);
+    context.closePath();
+    context.fill();
+
+    context.save();
+    context.strokeStyle = "rgba(152, 130, 151, 0.15)";
+    context.lineWidth = 1;
+    for (const points of [
+      [[0, 84], [54, 75], [107, 92], [155, 81]],
+      [[0, 146], [48, 132], [94, 148], [137, 137]],
+      [[0, 326], [42, 315], [91, 331], [123, 320]],
+      [[960, 82], [906, 73], [853, 91], [805, 80]],
+      [[960, 148], [912, 134], [866, 150], [823, 138]],
+      [[960, 329], [918, 317], [869, 333], [837, 322]],
+    ]) {
+      context.beginPath();
+      points.forEach(([x, y], index) => {
+        if (index === 0) {
+          context.moveTo(x, y);
+        } else {
+          context.lineTo(x, y);
+        }
+      });
+      context.stroke();
+    }
+    context.restore();
+
+    this.drawDepthsCleavagePlane(context, [
+      [18, 188], [40, 205], [46, 232], [71, 247], [77, 278], [108, 296],
+    ]);
+    this.drawDepthsCleavagePlane(context, [
+      [942, 350], [916, 363], [906, 387], [881, 403], [871, 429], [844, 448],
+    ]);
+    this.drawDepthsCleavagePlane(context, [
+      [272, 21], [297, 37], [305, 58], [332, 70],
+    ]);
+    this.drawDepthsCleavagePlane(context, [
+      [688, 520], [666, 505], [655, 483], [629, 471],
+    ]);
+
+    context.save();
+    context.lineCap = "round";
+    context.strokeStyle = "rgba(125, 196, 203, 0.18)";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(8, 389);
+    context.lineTo(46, 379);
+    context.lineTo(82, 388);
+    context.lineTo(113, 372);
+    context.moveTo(950, 129);
+    context.lineTo(911, 139);
+    context.lineTo(879, 128);
+    context.lineTo(849, 144);
+    context.stroke();
+    context.strokeStyle = "rgba(243, 189, 105, 0.15)";
+    context.lineWidth = 1;
+    context.beginPath();
+    context.moveTo(6, 394);
+    context.lineTo(112, 377);
+    context.moveTo(954, 134);
+    context.lineTo(850, 149);
+    context.stroke();
+    context.restore();
+
+    this.drawCrystalCluster(context, 94, 456, 0.92, 0.78);
+    this.drawCrystalCluster(context, 871, 464, 0.82, 0.72);
+    this.drawCrystalCluster(context, 48, 66, 0.58, 0.52);
+    this.drawCrystalCluster(context, 916, 74, 0.62, 0.58);
+  }
+
+  drawDepthsCleavagePlane(context, points) {
+    context.save();
+    context.lineJoin = "round";
+    context.lineCap = "round";
+    context.strokeStyle = "rgba(255, 104, 57, 0.76)";
+    context.shadowColor = "#ff5935";
+    context.shadowBlur = 12;
+    context.lineWidth = 2;
+    context.beginPath();
+    points.forEach(([x, y], index) => {
+      if (index === 0) {
+        context.moveTo(x, y);
+      } else {
+        context.lineTo(x, y);
+      }
+    });
+    context.stroke();
+    context.shadowBlur = 0;
+    context.strokeStyle = "rgba(255, 202, 132, 0.32)";
+    context.lineWidth = 0.7;
+    context.stroke();
+    context.restore();
   }
 
   drawQuarryEnvironment(context, { calm = false } = {}) {
@@ -235,21 +392,30 @@ export class CanvasRenderer {
     context.restore();
   }
 
-  drawAtmosphere(context, elapsedTime, calm = false) {
+  drawAtmosphere(context, elapsedTime, environment = "standard") {
+    const calm = environment === "calm";
+    const depths = environment === "depths";
     const drift = Math.sin(elapsedTime * 0.00012) * 18;
     context.save();
-    context.globalAlpha = calm ? 0.16 : 0.28;
+    context.globalAlpha = calm ? 0.16 : depths ? 0.22 : 0.28;
 
     const lowFog = context.createRadialGradient(477 + drift, 510, 5, 477 + drift, 510, 270);
-    lowFog.addColorStop(0, calm ? "rgba(112, 145, 145, 0.13)" : "rgba(142, 71, 54, 0.23)");
-    lowFog.addColorStop(0.55, "rgba(89, 87, 100, 0.1)");
-    lowFog.addColorStop(1, "rgba(20, 25, 30, 0)");
+    lowFog.addColorStop(
+      0,
+      calm
+        ? "rgba(112, 145, 145, 0.13)"
+        : depths
+          ? "rgba(87, 54, 84, 0.22)"
+          : "rgba(142, 71, 54, 0.23)",
+    );
+    lowFog.addColorStop(0.55, depths ? "rgba(53, 58, 80, 0.12)" : "rgba(89, 87, 100, 0.1)");
+    lowFog.addColorStop(1, depths ? "rgba(10, 10, 17, 0)" : "rgba(20, 25, 30, 0)");
     context.fillStyle = lowFog;
     context.fillRect(0, 474, CANVAS_WIDTH, CANVAS_HEIGHT - 474);
 
     const sideFog = context.createRadialGradient(55, 277 - drift * 0.35, 3, 55, 277 - drift * 0.35, 115);
-    sideFog.addColorStop(0, "rgba(104, 130, 137, 0.13)");
-    sideFog.addColorStop(1, "rgba(18, 22, 27, 0)");
+    sideFog.addColorStop(0, depths ? "rgba(90, 119, 152, 0.1)" : "rgba(104, 130, 137, 0.13)");
+    sideFog.addColorStop(1, depths ? "rgba(11, 12, 19, 0)" : "rgba(18, 22, 27, 0)");
     context.fillStyle = sideFog;
     context.fillRect(0, 66, 118, 408);
     const rightFog = context.createRadialGradient(
@@ -260,8 +426,8 @@ export class CanvasRenderer {
       277 - drift * 0.35,
       115,
     );
-    rightFog.addColorStop(0, "rgba(104, 130, 137, 0.13)");
-    rightFog.addColorStop(1, "rgba(18, 22, 27, 0)");
+    rightFog.addColorStop(0, depths ? "rgba(90, 119, 152, 0.1)" : "rgba(104, 130, 137, 0.13)");
+    rightFog.addColorStop(1, depths ? "rgba(11, 12, 19, 0)" : "rgba(18, 22, 27, 0)");
     context.fillStyle = rightFog;
     context.fillRect(CANVAS_WIDTH - 118, 66, 118, 408);
 

@@ -111,8 +111,8 @@
           <article class="level-card glass-panel level-card--locked" id="level-two-card">
             <div class="level-card-top"><span class="level-sigil level-sigil--cyan">II</span><span class="level-tag level-tag--locked" id="level-two-status">LOCKED</span></div>
             <p class="panel-kicker">THE SECOND COUNT</p>
-            <h2>Tide of Glass</h2>
-            <p>Carry your focus further. The next trial opens when the quarry ledger is complete.</p>
+            <h2>The Shattered Depths</h2>
+            <p>Traverse three linked abacus outposts across narrow bridges and unstable cleavage planes. The shadow closes in as time runs out.</p>
             <div class="level-objective"><span>YOUR SUM</span><strong>23</strong></div>
             <p class="level-best-score">PERSONAL BEST <strong id="level-two-best">0000</strong></p>
             <button class="button button-secondary level-button" type="button" data-level-choice="2" id="level-two-button" disabled aria-describedby="level-two-status">Complete level one to unlock</button>
@@ -127,6 +127,36 @@
           <h1 id="play-title" tabindex="-1">Shape the <span>sum.</span></h1>
           <p id="play-introduction">Follow the guided quarry lessons. Drag beads or use the highlighted rod controls to match each target.</p>
         </header>
+        <section class="depths-route" id="depths-route" aria-labelledby="depths-route-title" hidden>
+          <div class="depths-route__heading">
+            <div>
+              <p class="depths-route__eyebrow">THE SHATTERED DEPTHS / ROUTE II</p>
+              <h2 id="depths-route-title">Three outposts. One narrow way out.</h2>
+            </div>
+            <p class="depths-route__current">ACTIVE OUTPOST <strong id="depths-current-site">RIM ARRAY</strong></p>
+          </div>
+          <div class="depths-route__stations" id="depths-route-stations" role="list" aria-label="Abacus outposts and cleavage crossings"></div>
+          <div class="depths-shadow" id="depths-shadow">
+            <div class="depths-shadow__heading">
+              <span>SHADOW TRACKER</span>
+              <strong id="depths-shadow-status">The shadow waits beyond the rim.</strong>
+            </div>
+            <div
+              class="depths-shadow__track"
+              id="depths-shadow-track"
+              role="progressbar"
+              aria-label="Shadow advance along the outpost route"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+              aria-valuetext="The shadow waits beyond the rim."
+            >
+              <span class="depths-shadow__fill" id="depths-shadow-fill"></span>
+              <i class="depths-shadow__marker" aria-hidden="true"></i>
+            </div>
+            <p class="depths-shadow__note">Cleavage planes split the narrow paths. The shadow advances with the countdown.</p>
+          </div>
+        </section>
         <section class="game-panel glass-panel" aria-label="Abacus challenge">
           <section class="game-hud" id="game-hud" aria-label="Trial status">
             <div class="game-hud__identity">
@@ -183,7 +213,7 @@
           </div>
           <div class="canvas-frame">
             <div class="stage-label stage-label--left"><span aria-hidden="true">◇</span> <span id="stage-environment-label">THE FORGOTTEN QUARRY / 07 RODS</span></div>
-            <div class="stage-label stage-label--right">35 CRYSTALS <span aria-hidden="true">◇</span></div>
+            <div class="stage-label stage-label--right"><span id="stage-risk-label">35 CRYSTALS</span> <span aria-hidden="true">◇</span></div>
             <div class="game-state-overlay" id="game-state-overlay" hidden aria-hidden="true">
               <span class="game-state-overlay__sigil" id="game-overlay-sigil" aria-hidden="true">Ⅱ</span>
               <strong id="game-overlay-title">Trial paused</strong>
@@ -221,7 +251,7 @@
           <article class="instruction-card glass-panel"><span class="instruction-number">01</span><h2>Follow the field guide</h2><p>The Forgotten Quarry highlights the bead and rod to work on. Use <strong>Need a hint?</strong> for a nudge; slide the glowing bead itself in the first lesson, then balance three rods and the full ledger.</p></article>
           <article class="instruction-card glass-panel"><span class="instruction-number">02</span><h2>Set each rod</h2><p>Drag a bead down to engage it or back up to rest; it snaps into place without crossing its neighbors. Or choose a rod button to add crystals. Each rod holds zero to five; activate it again at five to clear it.</p></article>
           <article class="instruction-card glass-panel"><span class="instruction-number">03</span><h2>Seal your answer</h2><p>Match every rod's displayed target sum, then choose <strong>Check the sum</strong>. Only a complete, exact board opens the next level.</p></article>
-          <article class="instruction-card glass-panel"><span class="instruction-number">04</span><h2>Mind the countdown</h2><p>Each trial lasts two minutes. Pause to hold the clock; when time expires, restart to begin a fresh attempt. Earn 100 points for each balanced rod in each guided puzzle and 10 bonus points for every second left when you seal the ledger. The sound control toggles game tones.</p></article>
+          <article class="instruction-card glass-panel"><span class="instruction-number">04</span><h2>Mind the countdown</h2><p>Each trial lasts two minutes. Pause to hold the clock; in the Shattered Depths, the shadow advances with it. When time expires, restart to begin a fresh attempt. Earn 100 points for each balanced rod in each guided puzzle and 10 bonus points for every second left when you seal the ledger. The sound control toggles game tones.</p></article>
         </div>
         <div class="instruction-tip"><span aria-hidden="true">✧</span><p><strong>Keeper's note</strong> — On the main menu, guide the explorer with the arrow keys or WASD; hold the on-screen arrows on smaller screens and avoid the quarry boulders. In a trial, drag beads with a mouse or touch. Focus the canvas, use Left/Right to choose a rod and Up/Down to select a bead, then press Enter or Space to slide it.</p></div>
         <button class="button button-primary" type="button" data-screen-target="levels">Choose a level <span class="button-arrow" aria-hidden="true">→</span></button>

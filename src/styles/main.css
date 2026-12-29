@@ -3166,3 +3166,346 @@ html.reduce-motion *::after {
     animation: none;
   }
 }
+
+.depths-route {
+  margin: 0 0 14px;
+  padding: 16px 21px 14px;
+  border: 1px solid rgba(164, 121, 142, 0.2);
+  border-radius: 4px;
+  background:
+    radial-gradient(ellipse at 86% 0, rgba(91, 51, 79, 0.21), transparent 49%),
+    linear-gradient(110deg, rgba(8, 9, 15, 0.96), rgba(17, 13, 20, 0.9));
+  box-shadow: inset 0 0 24px rgba(2, 4, 9, 0.4);
+}
+
+.depths-route[hidden] {
+  display: none;
+}
+
+.depths-route__heading,
+.depths-shadow__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.depths-route__eyebrow,
+.depths-shadow__heading > span {
+  margin: 0 0 4px;
+  color: #a48b9b;
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.16em;
+}
+
+.depths-route__heading h2 {
+  color: #e6d9db;
+  font-size: 17px;
+}
+
+.depths-route__current {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  color: #82848a;
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.12em;
+  text-align: right;
+}
+
+.depths-route__current strong {
+  color: var(--cyan);
+  font-size: 9px;
+  font-weight: 400;
+}
+
+.depths-route__stations {
+  display: flex;
+  align-items: center;
+  margin: 15px 0 13px;
+}
+
+.depths-station {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 0;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 4px 7px;
+  border: 1px solid rgba(184, 167, 179, 0.13);
+  border-radius: 3px;
+  background: rgba(5, 7, 11, 0.57);
+  text-align: center;
+  transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
+}
+
+.depths-station[data-state="active"] {
+  border-color: rgba(243, 189, 105, 0.57);
+  background: linear-gradient(160deg, rgba(243, 189, 105, 0.09), rgba(7, 8, 13, 0.72));
+  box-shadow: 0 0 16px rgba(243, 189, 105, 0.08);
+}
+
+.depths-station[data-state="secured"] {
+  border-color: rgba(120, 229, 238, 0.44);
+  background: linear-gradient(160deg, rgba(120, 229, 238, 0.08), rgba(7, 8, 13, 0.72));
+}
+
+.depths-station__abacus {
+  display: flex;
+  width: 34px;
+  height: 23px;
+  align-items: center;
+  justify-content: space-evenly;
+  border: 1px solid rgba(166, 132, 145, 0.33);
+  border-radius: 2px;
+  background: linear-gradient(135deg, rgba(74, 47, 62, 0.56), rgba(9, 11, 16, 0.92));
+}
+
+.depths-station__rail {
+  display: flex;
+  height: 15px;
+  flex-direction: column;
+  justify-content: space-around;
+  border-left: 1px solid rgba(120, 229, 238, 0.47);
+}
+
+.depths-station__rail b {
+  width: 3px;
+  height: 3px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: #d29d64;
+  box-shadow: 0 0 4px rgba(243, 189, 105, 0.43);
+}
+
+.depths-station__location {
+  overflow: hidden;
+  max-width: 100%;
+  color: #777984;
+  font-family: var(--mono);
+  font-size: 6px;
+  letter-spacing: 0.08em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.depths-station__name {
+  overflow: hidden;
+  max-width: 100%;
+  color: #d5c6cb;
+  font-family: var(--serif);
+  font-size: 11px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.depths-station[data-state="active"] .depths-station__name {
+  color: var(--amber);
+}
+
+.depths-station[data-state="secured"] .depths-station__name {
+  color: var(--cyan);
+}
+
+.depths-station__progress {
+  color: #7e868a;
+  font-family: var(--mono);
+  font-size: 6px;
+  letter-spacing: 0.06em;
+}
+
+.depths-route__crossing {
+  position: relative;
+  display: grid;
+  width: clamp(17px, 5vw, 48px);
+  flex: 0 0 clamp(17px, 5vw, 48px);
+  height: 26px;
+  place-items: center;
+}
+
+.depths-route__crossing::before {
+  position: absolute;
+  width: 100%;
+  height: 4px;
+  background: linear-gradient(180deg, rgba(76, 80, 95, 0.28), rgba(10, 12, 17, 0.7));
+  content: "";
+}
+
+.depths-route__crossing i {
+  z-index: 1;
+  width: 100%;
+  border-top: 1px dashed rgba(151, 174, 178, 0.54);
+}
+
+.depths-route__crossing b {
+  position: absolute;
+  z-index: 2;
+  width: 6px;
+  height: 6px;
+  border: 1px solid #ff9861;
+  background: #35171b;
+  box-shadow: 0 0 9px rgba(255, 91, 53, 0.6);
+  transform: rotate(45deg);
+}
+
+.depths-shadow {
+  display: grid;
+  gap: 7px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(185, 157, 170, 0.12);
+}
+
+.depths-shadow__heading {
+  align-items: baseline;
+}
+
+.depths-shadow__heading > span {
+  margin: 0;
+  color: #b57e73;
+}
+
+.depths-shadow__heading > strong {
+  color: #b6a8b2;
+  font-family: var(--mono);
+  font-size: 8px;
+  font-weight: 400;
+  text-align: right;
+}
+
+.depths-shadow__track {
+  position: relative;
+  height: 4px;
+  border: 1px solid rgba(192, 154, 166, 0.18);
+  background: rgba(2, 4, 8, 0.82);
+}
+
+.depths-shadow__fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: linear-gradient(90deg, #5c7285, #9a5c62, #ff7849);
+  box-shadow: 0 0 10px rgba(211, 91, 75, 0.35);
+  transition: width 350ms ease-out;
+}
+
+.depths-shadow__marker {
+  position: absolute;
+  top: 50%;
+  left: var(--shadow-progress, 0%);
+  width: 9px;
+  height: 9px;
+  border: 1px solid #e89a70;
+  border-radius: 50%;
+  background: #1d121b;
+  box-shadow: 0 0 8px rgba(255, 98, 69, 0.58);
+  transform: translate(-50%, -50%);
+  transition: left 350ms ease-out;
+}
+
+.depths-shadow__note {
+  margin: 0;
+  color: #7e8289;
+  font-size: 8px;
+  line-height: 1.4;
+}
+
+.depths-shadow.is-hunting .depths-shadow__heading > strong {
+  color: #ffad79;
+}
+
+.depths-shadow.is-claimed .depths-shadow__heading > strong {
+  color: #ff735e;
+}
+
+.depths-route.is-secured .depths-shadow__heading > strong {
+  color: var(--cyan);
+}
+
+.depths-route.is-secured .depths-shadow__marker {
+  border-color: var(--cyan);
+  box-shadow: 0 0 9px rgba(120, 229, 238, 0.6);
+}
+
+.game-panel--depths .game-hud {
+  background:
+    radial-gradient(ellipse at 11% 0, rgba(97, 63, 94, 0.16), transparent 42%),
+    linear-gradient(110deg, rgba(7, 8, 13, 0.97), rgba(14, 12, 19, 0.92));
+}
+
+.game-panel--depths .canvas-frame {
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(86, 62, 98, 0.07), transparent 60%),
+    rgba(4, 5, 9, 0.53);
+}
+
+.game-panel--depths .stage-label span {
+  color: #ff9861;
+}
+
+.reduce-motion .depths-station,
+.reduce-motion .depths-shadow__fill,
+.reduce-motion .depths-shadow__marker {
+  transition: none;
+}
+
+@media (max-width: 600px) {
+  .depths-route {
+    padding: 13px 10px 11px;
+  }
+
+  .depths-route__heading {
+    align-items: flex-start;
+  }
+
+  .depths-route__heading h2 {
+    font-size: 14px;
+  }
+
+  .depths-route__current {
+    max-width: 104px;
+    font-size: 6px;
+  }
+
+  .depths-route__current strong {
+    font-size: 7px;
+  }
+
+  .depths-route__stations {
+    margin: 11px 0;
+  }
+
+  .depths-station {
+    gap: 3px;
+    padding: 6px 2px;
+  }
+
+  .depths-station__location {
+    font-size: 5px;
+    letter-spacing: 0;
+  }
+
+  .depths-station__name {
+    font-size: 9px;
+  }
+
+  .depths-station__progress {
+    font-size: 5px;
+    letter-spacing: 0;
+  }
+
+  .depths-shadow__heading > strong {
+    font-size: 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .depths-station,
+  .depths-shadow__fill,
+  .depths-shadow__marker {
+    transition: none;
+  }
+}

@@ -33,7 +33,11 @@ export class Game {
     this.motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
     this.loop = new GameLoop(
       (deltaTime) => this.update(deltaTime),
-      (interpolation) => this.render(interpolation),
+      (interpolation) => {
+        if (this.isAnimationAllowed()) {
+          this.render(interpolation);
+        }
+      },
     );
     this.input = new InputManager(canvas, {
       abacus: this.state.abacus,
@@ -210,7 +214,6 @@ export class Game {
       !this.active
       || this.manualPaused
       || this.snapshot.status === "timeup"
-      || !this.isAnimationAllowed()
     ) {
       this.loop.pause();
       this.render(0, 0);
@@ -230,7 +233,9 @@ export class Game {
   update(deltaTime) {
     this.state.update(deltaTime);
     this.snapshot = this.state.getSnapshot();
-    this.elapsedTime += deltaTime;
+    if (this.isAnimationAllowed()) {
+      this.elapsedTime += deltaTime;
+    }
   }
 
   render(interpolation = 0) {
@@ -252,7 +257,7 @@ export class Game {
       completionElapsed: this.isAnimationAllowed() && this.completionStartedAt !== null
         ? this.elapsedTime * 1000 - this.completionStartedAt
         : null,
-      environment: this.snapshot.level === 1 ? "calm" : "standard",
+      environment: this.snapshot.level === 1 ? "calm" : "depths",
     });
   }
 

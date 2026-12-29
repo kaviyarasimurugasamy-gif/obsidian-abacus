@@ -44,12 +44,29 @@ export const PUZZLES = Object.freeze({
     stages: LEVEL_ONE_STAGES,
   }),
   2: Object.freeze({
-    name: "Tide of Glass",
+    name: "The Shattered Depths",
     roman: "II",
     target: 23,
     timeLimitSeconds: 120,
     columnTargets: Object.freeze([3, 3, 3, 3, 3, 3, 5]),
     beadValues: UNIT_BEAD_VALUES,
+    stations: Object.freeze([
+      Object.freeze({
+        name: "Rim Array",
+        location: "The Upper Shelf",
+        columns: Object.freeze([0, 1]),
+      }),
+      Object.freeze({
+        name: "Cleavage Span",
+        location: "The Narrow Bridge",
+        columns: Object.freeze([2, 3, 4]),
+      }),
+      Object.freeze({
+        name: "Blackglass Vault",
+        location: "The Deep Chamber",
+        columns: Object.freeze([5, 6]),
+      }),
+    ]),
   }),
 });
 

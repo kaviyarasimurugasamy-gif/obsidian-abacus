@@ -89,6 +89,14 @@ const volumeSlider = document.querySelector("#volume-slider");
 const volumeValue = document.querySelector("#volume-value");
 const reduceMotionToggle = document.querySelector("#reduce-motion");
 const fullscreenButton = document.querySelector("#fullscreen-button");
+const stageRiskLabel = document.querySelector("#stage-risk-label");
+const depthsRoute = document.querySelector("#depths-route");
+const depthsRouteStations = document.querySelector("#depths-route-stations");
+const depthsCurrentSite = document.querySelector("#depths-current-site");
+const depthsShadow = document.querySelector("#depths-shadow");
+const depthsShadowStatus = document.querySelector("#depths-shadow-status");
+const depthsShadowTrack = document.querySelector("#depths-shadow-track");
+const depthsShadowFill = document.querySelector("#depths-shadow-fill");
 const gameHud = {
   level: document.querySelector("#hud-level-name"),
   state: document.querySelector("#hud-run-state"),
@@ -117,9 +125,11 @@ const lessonHint = document.querySelector("#lesson-hint");
 const lessonSteps = [...document.querySelectorAll("[data-lesson-step]")];
 const stageEnvironmentLabel = document.querySelector("#stage-environment-label");
 const playIntroduction = document.querySelector("#play-introduction");
+const playTitle = document.querySelector("#play-title");
 const resetBoardButton = document.querySelector("#reset-board");
 const checkAnswerButton = document.querySelector("#check-answer");
 const gamePanel = document.querySelector(".game-panel");
+const depthsStationElements = [];
 
 if (!(canvas instanceof HTMLCanvasElement)) {
   throw new Error('The game canvas "#game-canvas" was not found.');
@@ -256,6 +266,116 @@ function getLessonHint(board) {
   return "Compare each rod's sum with its target, then check the total.";
 }
 
+function buildDepthsRoute() {
+  const stations = LEVELS[2].stations;
+  for (let index = 0; index < stations.length; index += 1) {
+    if (index > 0) {
+      const crossing = document.createElement("span");
+      crossing.className = "depths-route__crossing";
+      crossing.setAttribute("aria-hidden", "true");
+      const bridge = document.createElement("i");
+      const cleavage = document.createElement("b");
+      crossing.append(bridge, cleavage);
+      depthsRouteStations.append(crossing);
+    }
+
+    const station = stations[index];
+    const card = document.createElement("article");
+    card.className = "depths-station";
+    card.dataset.depthStation = String(index);
+    card.setAttribute("role", "listitem");
+
+    const abacusMark = document.createElement("span");
+    abacusMark.className = "depths-station__abacus";
+    abacusMark.setAttribute("aria-hidden", "true");
+    for (let railIndex = 0; railIndex < 3; railIndex += 1) {
+      const rail = document.createElement("i");
+      rail.className = "depths-station__rail";
+      for (let beadIndex = 0; beadIndex < 3; beadIndex += 1) {
+        const bead = document.createElement("b");
+        rail.append(bead);
+      }
+      abacusMark.append(rail);
+    }
+
+    const location = document.createElement("span");
+    location.className = "depths-station__location";
+    location.textContent = station.location;
+    const name = document.createElement("strong");
+    name.className = "depths-station__name";
+    name.textContent = station.name;
+    const progress = document.createElement("span");
+    progress.className = "depths-station__progress";
+    progress.textContent = `0 / ${station.columns.length} RODS`;
+    card.append(abacusMark, location, name, progress);
+    depthsRouteStations.append(card);
+    depthsStationElements.push({ card, progress });
+  }
+}
+
+function updateDepthsRoute(board) {
+  const isDepths = board.level === 2;
+  depthsRoute.hidden = !isDepths;
+  if (!isDepths) {
+    return;
+  }
+
+  const stations = LEVELS[2].stations;
+  const activeStationIndex = stations.findIndex(
+    (station) => station.columns.includes(board.selectedColumn),
+  );
+  if (activeStationIndex < 0) {
+    throw new RangeError(`Rod ${board.selectedColumn + 1} is not assigned to a Shattered Depths outpost.`);
+  }
+
+  for (let index = 0; index < stations.length; index += 1) {
+    const station = stations[index];
+    const { card, progress } = depthsStationElements[index];
+    const balancedRods = station.columns.filter(
+      (column) => board.columnSums[column] === board.columnTargets[column],
+    ).length;
+    const secured = balancedRods === station.columns.length;
+    const isActive = index === activeStationIndex;
+    card.dataset.state = secured ? "secured" : isActive ? "active" : "waiting";
+    card.setAttribute(
+      "aria-label",
+      `${station.name}, ${secured ? "secured" : isActive ? "active outpost" : "ahead on the route"}, ${balancedRods} of ${station.columns.length} rods aligned`,
+    );
+    if (isActive) {
+      card.setAttribute("aria-current", "location");
+    } else {
+      card.removeAttribute("aria-current");
+    }
+    progress.textContent = `${balancedRods} / ${station.columns.length} RODS`;
+  }
+
+  const activeStation = stations[activeStationIndex];
+  depthsCurrentSite.textContent = activeStation.name.toUpperCase();
+  const shadowProgress = Math.min(
+    100,
+    Math.max(0, Math.round((1 - board.timeRemaining / board.timeLimitSeconds) * 100)),
+  );
+  const secondsRemaining = Math.ceil(board.timeRemaining);
+  const shadowMessage = board.status === "complete"
+    ? "The Blackglass Vault holds. The shadow recedes."
+    : board.status === "timeup"
+      ? "The shadow has reached the outposts. Restart the trial."
+      : secondsRemaining <= 30
+        ? `The shadow is closing in. ${secondsRemaining} seconds remain.`
+        : `The shadow has crossed ${shadowProgress}% of the route.`;
+  depthsShadowFill.style.width = `${shadowProgress}%`;
+  depthsRoute.style.setProperty("--shadow-progress", `${shadowProgress}%`);
+  depthsShadowTrack.setAttribute("aria-valuenow", String(shadowProgress));
+  depthsShadowTrack.setAttribute("aria-valuetext", shadowMessage);
+  depthsShadowStatus.textContent = shadowMessage;
+  depthsShadow.classList.toggle(
+    "is-hunting",
+    secondsRemaining <= 30 && board.status !== "complete" && board.status !== "timeup",
+  );
+  depthsShadow.classList.toggle("is-claimed", board.status === "timeup");
+  depthsRoute.classList.toggle("is-secured", board.status === "complete");
+}
+
 function updateGameHud(board) {
   const paused = game.isPaused;
   const timeExpired = board.status === "timeup";
@@ -320,14 +440,20 @@ function updateGameHud(board) {
     ? "Trial paused"
     : timeExpired
       ? "Time has run out"
-      : ledgerUnlocked ? "The quarry ledger is open" : "The trial is complete";
+      : ledgerUnlocked
+        ? "The quarry ledger is open"
+        : completed && board.level === 2
+          ? "The Shattered Depths are secured"
+          : "The trial is complete";
   gameHud.overlayMessage.textContent = paused
     ? "The countdown is held. Resume when you are ready."
     : timeExpired
       ? "This attempt is over. Restart the trial to begin again."
       : ledgerUnlocked
         ? "Every rod is balanced. Level two is unlocked and your ledger is saved."
-        : "Every target is balanced. Restart to practice this trial again.";
+        : completed && board.level === 2
+          ? "All three outposts are balanced. The shadow recedes from the Blackglass Vault."
+          : "Every target is balanced. Restart to practice this trial again.";
   gameHud.overlayScore.hidden = !completed;
   if (completed) {
     const scoreKey = `level${board.level}Best`;
@@ -335,9 +461,12 @@ function updateGameHud(board) {
   }
   gamePanel.classList.toggle("is-paused", paused);
   gamePanel.classList.toggle("game-panel--calm", board.level === 1);
+  gamePanel.classList.toggle("game-panel--depths", board.level === 2);
   stageEnvironmentLabel.textContent = board.level === 1
     ? "THE FORGOTTEN QUARRY / 07 RODS"
     : `${board.levelName.toUpperCase()} / 07 RODS`;
+  stageRiskLabel.textContent = board.level === 2 ? "3 OUTPOSTS / 2 CLEAVAGES" : "35 CRYSTALS";
+  updateDepthsRoute(board);
   lessonGuide.hidden = !board.isGuided;
   if (board.isGuided) {
     const levelComplete = board.status === "complete";
@@ -379,6 +508,8 @@ function updateGameHud(board) {
 
 function updatePuzzlePresentation(board) {
   targetValue.textContent = String(board.target).padStart(2, "0");
+  playTitle.firstChild.textContent = board.level === 2 ? "Enter the " : "Shape the ";
+  playTitle.querySelector("span").textContent = board.level === 2 ? "depths." : "sum.";
   document.querySelector("#level-eyebrow").textContent = board.isGuided
     ? `LEVEL 01 / THE FORGOTTEN QUARRY · STEP ${board.stageIndex + 1} OF ${board.stageCount}`
     : `LEVEL 0${board.level} / ${board.levelName.toUpperCase()}`;
@@ -390,7 +521,9 @@ function updatePuzzlePresentation(board) {
     : LEVELS[board.level].roman;
   playIntroduction.textContent = board.isGuided
     ? "Follow the quarry field guide. Each completed puzzle unlocks the next lesson."
-    : "Drag individual beads to shape the sum, or choose a crystal from the rod controls below.";
+    : board.level === 2
+      ? "Balance the Rim Array, Cleavage Span, and Blackglass Vault. The shadow advances with the clock; cross the fractured route before it reaches you."
+      : "Drag individual beads to shape the sum, or choose a crystal from the rod controls below.";
 }
 
 function buildRodControls() {
@@ -422,6 +555,8 @@ function buildRodControls() {
     rodControls.append(button);
   }
 }
+
+buildDepthsRoute();
 
 function handleBoardChange(board, reason) {
   currentValue.textContent = String(board.total).padStart(2, "0");
@@ -590,7 +725,7 @@ function checkAnswer() {
       gameFeedback.textContent = "Correct! This victory could not be saved on this device.";
       return;
     }
-    completionMessage = "The Tide of Glass is mastered. Your progress is saved on this device.";
+    completionMessage = "The Shattered Depths are mastered. Your progress is saved on this device.";
   } else if (board.level === 1) {
     completionMessage = "The quarry ledger remains open. Level one is ready to replay.";
   } else {
