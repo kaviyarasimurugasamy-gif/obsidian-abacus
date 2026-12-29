@@ -7,14 +7,40 @@ const UNIT_BEAD_VALUES = Object.freeze(
   ),
 );
 
+const LEDGER_TARGETS = Object.freeze(Array(COLUMN_COUNT).fill(1));
+const LEVEL_ONE_STAGES = Object.freeze([
+  Object.freeze({
+    title: "Slide your first bead",
+    instruction: "Move one bead on Rod 01 until its target reads 1. Drag it down, or select the bead and press Enter. Then check the sum.",
+    target: 1,
+    columnTargets: Object.freeze(Array.from({ length: COLUMN_COUNT }, (_, column) => Number(column === 0))),
+    activeColumns: Object.freeze([0]),
+  }),
+  Object.freeze({
+    title: "Balance three columns",
+    instruction: "Set one bead on each of Rods 01, 02, and 03. Match every highlighted column target, then check the sum.",
+    target: 3,
+    columnTargets: Object.freeze(Array.from({ length: COLUMN_COUNT }, (_, column) => Number(column < 3))),
+    activeColumns: Object.freeze([0, 1, 2]),
+  }),
+  Object.freeze({
+    title: "Unlock the quarry ledger",
+    instruction: "Balance all seven rods to one bead each. When every target is exact, check the sum to unseal the ledger.",
+    target: COLUMN_COUNT,
+    columnTargets: LEDGER_TARGETS,
+    activeColumns: Object.freeze(Array.from({ length: COLUMN_COUNT }, (_, column) => column)),
+  }),
+]);
+
 export const PUZZLES = Object.freeze({
   1: Object.freeze({
-    name: "Ember Trial",
+    name: "The Forgotten Quarry",
     roman: "I",
-    target: 7,
+    target: COLUMN_COUNT,
     timeLimitSeconds: 120,
-    columnTargets: Object.freeze([1, 1, 1, 1, 1, 1, 1]),
+    columnTargets: LEDGER_TARGETS,
     beadValues: UNIT_BEAD_VALUES,
+    stages: LEVEL_ONE_STAGES,
   }),
   2: Object.freeze({
     name: "Tide of Glass",

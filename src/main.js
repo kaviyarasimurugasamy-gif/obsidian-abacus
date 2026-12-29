@@ -89,9 +89,17 @@ const gameHud = {
   restart: document.querySelector("#restart-game"),
   sound: document.querySelector("#hud-sound"),
   overlay: document.querySelector("#game-state-overlay"),
+  overlaySigil: document.querySelector("#game-overlay-sigil"),
   overlayTitle: document.querySelector("#game-overlay-title"),
   overlayMessage: document.querySelector("#game-overlay-message"),
 };
+const lessonGuide = document.querySelector("#lesson-guide");
+const lessonStepCount = document.querySelector("#lesson-step-count");
+const lessonStageTitle = document.querySelector("#lesson-stage-title");
+const lessonStageInstruction = document.querySelector("#lesson-stage-instruction");
+const lessonSteps = [...document.querySelectorAll("[data-lesson-step]")];
+const stageEnvironmentLabel = document.querySelector("#stage-environment-label");
+const playIntroduction = document.querySelector("#play-introduction");
 const resetBoardButton = document.querySelector("#reset-board");
 const checkAnswerButton = document.querySelector("#check-answer");
 const gamePanel = document.querySelector(".game-panel");
@@ -133,12 +141,14 @@ function applyMotionPreference() {
 function updateLevelSelection() {
   const progress = gameState.getSnapshot().progress;
   levelTwoButton.disabled = !progress.level1Complete;
-  levelTwoButton.textContent = progress.level1Complete ? "Enter level two" : "Complete level one to unlock";
+  levelTwoButton.textContent = progress.level1Complete
+    ? "Enter level two"
+    : "Unseal the quarry ledger to unlock";
   levelTwoStatus.textContent = progress.level1Complete ? "UNLOCKED" : "LOCKED";
   levelTwoCard.classList.toggle("is-unlocked", progress.level1Complete);
   document.querySelector("#level-progress").textContent = progress.level1Complete
-    ? "The second path is open. Your first triumph is saved on this device."
-    : "Complete the Ember Trial to open the second path.";
+    ? "The quarry ledger is open. Your progress is saved on this device."
+    : "Complete the Forgotten Quarry ledger to open the second path.";
 }
 
 function updateRodControls(board) {
@@ -161,6 +171,7 @@ function updateRodControls(board) {
     button.classList.toggle("is-pending", validation === "pending");
     button.classList.toggle("is-correct", validation === "correct");
     button.classList.toggle("is-incorrect", validation === "incorrect");
+    button.classList.toggle("is-guided", board.isGuided && board.activeColumns.includes(column));
     button.disabled = controlsLocked;
     button.querySelector(".rod-count").textContent = `${count} / ${BEADS_PER_COLUMN}`;
     const indicator = validation === "correct"
@@ -199,7 +210,7 @@ function updateGameHud(board) {
       timeup: "TIME EXPIRED",
     }[board.status] || "READY");
 
-  gameHud.level.textContent = LEVELS[board.level].name;
+  gameHud.level.textContent = board.levelName;
   gameHud.state.textContent = runState;
   gameHud.score.textContent = String(board.score).padStart(4, "0");
   gameHud.timer.textContent = formatTime(board.timeRemaining);
@@ -210,12 +221,12 @@ function updateGameHud(board) {
     board.timeRemaining <= 20 && !timeExpired && !completed,
   );
   gameHud.timerCard.classList.toggle("is-expired", timeExpired);
-  gameHud.balanced.textContent = `${board.balancedColumns} / ${COLUMN_COUNT}`;
-  gameHud.progress.setAttribute("aria-valuemax", String(COLUMN_COUNT));
+  gameHud.balanced.textContent = `${board.balancedColumns} / ${board.progressColumnCount}`;
+  gameHud.progress.setAttribute("aria-valuemax", String(board.progressColumnCount));
   gameHud.progress.setAttribute("aria-valuenow", String(board.balancedColumns));
   gameHud.progress.setAttribute(
     "aria-valuetext",
-    `${board.balancedColumns} of ${COLUMN_COUNT} columns balanced`,
+    `${board.balancedColumns} of ${board.progressColumnCount} ${board.isGuided ? "guided columns" : "columns"} balanced`,
   );
   gameHud.progressFill.style.width = `${board.progressPercent}%`;
   gameHud.pause.textContent = paused ? "Resume" : "Pause";
@@ -227,19 +238,76 @@ function updateGameHud(board) {
   gameHud.sound.setAttribute("aria-label", settings.muted ? "Enable game sound" : "Mute game sound");
   gameHud.sound.setAttribute("aria-pressed", String(settings.muted));
   gameHud.sound.classList.toggle("is-muted", settings.muted);
-  gameHud.overlay.hidden = !paused && !timeExpired;
-  gameHud.overlay.setAttribute("aria-hidden", String(!paused && !timeExpired));
+  const ledgerUnlocked = board.level === 1 && board.progress.level1Complete;
+  const hasCompleted = completed || paused || timeExpired;
+  gameHud.overlay.hidden = !hasCompleted;
+  gameHud.overlay.setAttribute("aria-hidden", String(!hasCompleted));
   gameHud.overlay.classList.toggle("is-timeup", timeExpired);
-  gameHud.overlayTitle.textContent = timeExpired ? "Time has run out" : "Trial paused";
-  gameHud.overlayMessage.textContent = timeExpired
-    ? "This attempt is over. Restart the trial to set the board again."
-    : "The countdown is held. Resume when you are ready.";
+  gameHud.overlay.classList.toggle("is-complete", completed);
+  gameHud.overlaySigil.textContent = paused ? "Ⅱ" : timeExpired ? "!" : "✦";
+  gameHud.overlayTitle.textContent = paused
+    ? "Trial paused"
+    : timeExpired
+      ? "Time has run out"
+      : ledgerUnlocked ? "The quarry ledger is open" : "The trial is complete";
+  gameHud.overlayMessage.textContent = paused
+    ? "The countdown is held. Resume when you are ready."
+    : timeExpired
+      ? "This attempt is over. Restart the trial to begin again."
+      : ledgerUnlocked
+        ? "Every rod is balanced. Level two is unlocked and your ledger is saved."
+        : "Every target is balanced. Restart to practice this trial again.";
   gamePanel.classList.toggle("is-paused", paused);
+  gamePanel.classList.toggle("game-panel--calm", board.level === 1);
+  stageEnvironmentLabel.textContent = board.level === 1
+    ? "THE FORGOTTEN QUARRY / 07 RODS"
+    : `${board.levelName.toUpperCase()} / 07 RODS`;
+  lessonGuide.hidden = !board.isGuided;
+  if (board.isGuided) {
+    const levelComplete = board.status === "complete";
+    lessonStepCount.textContent = levelComplete
+      ? "LEDGER OPEN"
+      : `STEP ${board.stageIndex + 1} / ${board.stageCount}`;
+    lessonStageTitle.textContent = levelComplete
+      ? "The quarry ledger is open"
+      : board.stageTitle;
+    lessonStageInstruction.textContent = levelComplete
+      ? "You balanced every rod and unsealed the ledger. The next level is now available."
+      : board.stageInstruction;
+    for (const step of lessonSteps) {
+      const stepIndex = Number(step.dataset.lessonStep);
+      const isDone = stepIndex < board.stageIndex || (levelComplete && stepIndex === board.stageIndex);
+      const isCurrent = !levelComplete && stepIndex === board.stageIndex;
+      step.classList.toggle("is-complete", isDone);
+      step.classList.toggle("is-current", isCurrent);
+      if (isCurrent) {
+        step.setAttribute("aria-current", "step");
+      } else {
+        step.removeAttribute("aria-current");
+      }
+    }
+  }
   canvas.inert = controlsLocked;
   canvas.setAttribute("aria-disabled", String(controlsLocked));
   resetBoardButton.disabled = controlsLocked;
   checkAnswerButton.disabled = controlsLocked;
   updateRodControls(board);
+}
+
+function updatePuzzlePresentation(board) {
+  targetValue.textContent = String(board.target).padStart(2, "0");
+  document.querySelector("#level-eyebrow").textContent = board.isGuided
+    ? `LEVEL 01 / THE FORGOTTEN QUARRY · STEP ${board.stageIndex + 1} OF ${board.stageCount}`
+    : `LEVEL 0${board.level} / ${board.levelName.toUpperCase()}`;
+  document.querySelector("#challenge-level-name").textContent = (
+    board.isGuided ? board.stageTitle : board.levelName
+  ).toUpperCase();
+  document.querySelector("#challenge-level-roman").textContent = board.isGuided
+    ? `${board.stageIndex + 1} / ${board.stageCount}`
+    : LEVELS[board.level].roman;
+  playIntroduction.textContent = board.isGuided
+    ? "Follow the quarry field guide. Each completed puzzle unlocks the next lesson."
+    : "Drag individual beads to shape the sum, or choose a crystal from the rod controls below.";
 }
 
 function buildRodControls() {
@@ -274,6 +342,7 @@ function buildRodControls() {
 
 function handleBoardChange(board, reason) {
   currentValue.textContent = String(board.total).padStart(2, "0");
+  updatePuzzlePresentation(board);
   updateGameHud(board);
   if (reason === "timeUp") {
     gameFeedback.textContent = "Time is up. Restart the trial to try again.";
@@ -281,10 +350,19 @@ function handleBoardChange(board, reason) {
     return;
   }
   if (reason === "boardChanged") {
-    gameFeedback.textContent = board.isComplete
-      ? "Every column matches its target. Check the sum to seal the trial."
-      : `Current sum: ${board.total}. Target: ${board.target}.`;
+    if (board.isComplete && board.isGuided) {
+      gameFeedback.textContent = board.stageIndex === board.stageCount - 1
+        ? "All seven rods are balanced. Check the sum to unseal the quarry ledger."
+        : `Lesson ${board.stageIndex + 1} is balanced. Check the sum to continue.`;
+    } else {
+      gameFeedback.textContent = board.isComplete
+        ? "Every column matches its target. Check the sum to seal the trial."
+        : `Current sum: ${board.total}. Target: ${board.target}.`;
+    }
     audio.playCue(280 + board.total * 14, 0.075);
+  } else if (reason === "stageAdvanced") {
+    gameFeedback.textContent = `Lesson ${board.stageIndex} complete. ${board.stageTitle}: ${board.stageInstruction}`;
+    audio.playCue(650, 0.15);
   }
 }
 
@@ -365,13 +443,12 @@ function startLevel(levelNumber) {
   }
 
   game.setPaused(false);
-  const level = LEVELS[levelNumber];
-  targetValue.textContent = String(level.target).padStart(2, "0");
-  document.querySelector("#level-eyebrow").textContent =
-    `LEVEL 0${levelNumber} / ${level.name.toUpperCase()}`;
-  document.querySelector("#challenge-level-name").textContent = level.name.toUpperCase();
-  document.querySelector("#challenge-level-roman").textContent = level.roman;
-  gameFeedback.textContent = `Set the crystals to ${level.target}.`;
+  const board = gameState.getSnapshot();
+  updatePuzzlePresentation(board);
+  updateGameHud(board);
+  gameFeedback.textContent = board.isGuided
+    ? board.stageInstruction
+    : `Set the crystals to ${board.target}.`;
   navigateTo("play");
 }
 
@@ -379,8 +456,13 @@ function checkAnswer() {
   if (gameState.isBoardLocked()) {
     return;
   }
+  const previousStageIndex = gameState.getSnapshot().stageIndex;
   const isCorrect = gameState.checkAnswer();
   const board = gameState.getSnapshot();
+  if (isCorrect && board.stageIndex > previousStageIndex) {
+    gameFeedback.textContent = `Lesson ${previousStageIndex + 1} complete. ${board.stageTitle}: ${board.stageInstruction}`;
+    return;
+  }
   if (!isCorrect) {
     const incorrectColumns = board.columnValidation.filter((status) => status === "incorrect").length;
     const rodMessage = incorrectColumns === 1
@@ -397,12 +479,12 @@ function checkAnswer() {
   if (board.level === 1 && !board.progress.level1Complete) {
     const nextProgress = { ...board.progress, level1Complete: true };
     if (!saveStoredValue(STORAGE_KEYS.progress, nextProgress, gameFeedback)) {
-      gameFeedback.textContent = "Correct! Progress could not be saved, so level two remains locked.";
+      gameFeedback.textContent = "The ledger is balanced, but progress could not be saved. Level two remains locked.";
       return;
     }
     gameState.setProgress(nextProgress);
     updateLevelSelection();
-    gameFeedback.textContent = "A perfect count. Level two is now unlocked and saved on this device.";
+    gameFeedback.textContent = "The Forgotten Quarry ledger is unsealed. Level two is unlocked and saved on this device.";
   } else if (board.level === 2 && !board.progress.level2Complete) {
     const nextProgress = { ...board.progress, level2Complete: true };
     if (!saveStoredValue(STORAGE_KEYS.progress, nextProgress, gameFeedback)) {

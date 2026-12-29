@@ -87,7 +87,7 @@
             <button type="button" class="explorer-control explorer-control--right" data-explorer-direction="right" aria-label="Move explorer right">→</button>
             <button type="button" class="explorer-control explorer-control--down" data-explorer-direction="down" aria-label="Move explorer down">↓</button>
           </div>
-          <p class="menu-footnote"><span class="status-pulse" aria-hidden="true"></span> ARROWS / WASD TO EXPLORE <i aria-hidden="true"></i> LEVEL 01 / EMBER</p>
+          <p class="menu-footnote"><span class="status-pulse" aria-hidden="true"></span> ARROWS / WASD TO EXPLORE <i aria-hidden="true"></i> LEVEL 01 / FORGOTTEN QUARRY</p>
         </div>
         <div class="menu-vignette" aria-hidden="true"></div>
       </section>
@@ -96,14 +96,14 @@
         <header class="screen-heading">
           <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> THE PATH OF MASTERY</p>
           <h1 id="levels-title" tabindex="-1">Choose your <span>trial.</span></h1>
-          <p>Each path is opened by the one before it. Begin with the Ember Trial.</p>
+          <p>Each path is opened by the one before it. Begin in the calm Forgotten Quarry.</p>
         </header>
         <div class="level-grid">
           <article class="level-card glass-panel">
             <div class="level-card-top"><span class="level-sigil">I</span><span class="level-tag">AVAILABLE</span></div>
             <p class="panel-kicker">THE FIRST COUNT</p>
-            <h2>Ember Trial</h2>
-            <p>Gather seven crystals across the rods. Learn the rhythm of the board.</p>
+            <h2>The Forgotten Quarry</h2>
+            <p>Learn to slide a bead, balance three columns, then align all seven rods to unseal the quarry ledger.</p>
             <div class="level-objective"><span>YOUR SUM</span><strong>07</strong></div>
             <button class="button button-primary level-button" type="button" data-level-choice="1">Enter level one <span class="button-arrow" aria-hidden="true">↗</span></button>
           </article>
@@ -111,29 +111,29 @@
             <div class="level-card-top"><span class="level-sigil level-sigil--cyan">II</span><span class="level-tag level-tag--locked" id="level-two-status">LOCKED</span></div>
             <p class="panel-kicker">THE SECOND COUNT</p>
             <h2>Tide of Glass</h2>
-            <p>Carry your focus further. The next trial opens when the first is complete.</p>
+            <p>Carry your focus further. The next trial opens when the quarry ledger is complete.</p>
             <div class="level-objective"><span>YOUR SUM</span><strong>23</strong></div>
             <button class="button button-secondary level-button" type="button" data-level-choice="2" id="level-two-button" disabled aria-describedby="level-two-status">Complete level one to unlock</button>
           </article>
         </div>
-        <p class="screen-note" id="level-progress" role="status" aria-live="polite">Complete the Ember Trial to open the second path.</p>
+        <p class="screen-note" id="level-progress" role="status" aria-live="polite">Complete the Forgotten Quarry ledger to open the second path.</p>
       </section>
 
       <section class="app-screen" data-screen="play" aria-labelledby="play-title" hidden>
         <header class="screen-heading screen-heading--compact">
-          <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> <span id="level-eyebrow">LEVEL 01 / EMBER TRIAL</span></p>
+          <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span> <span id="level-eyebrow">LEVEL 01 / THE FORGOTTEN QUARRY</span></p>
           <h1 id="play-title" tabindex="-1">Shape the <span>sum.</span></h1>
-          <p>Drag individual beads to shape the sum, or choose a crystal from the rod controls below.</p>
+          <p id="play-introduction">Follow the guided quarry lessons. Drag beads or use the highlighted rod controls to match each target.</p>
         </header>
         <section class="game-panel glass-panel" aria-label="Abacus challenge">
           <section class="game-hud" id="game-hud" aria-label="Trial status">
             <div class="game-hud__identity">
               <span class="game-hud__eyebrow">ACTIVE TRIAL</span>
-              <strong id="hud-level-name">Ember Trial</strong>
+              <strong id="hud-level-name">The Forgotten Quarry</strong>
               <span class="game-hud__state" id="hud-run-state">READY</span>
             </div>
             <div class="game-hud__metrics">
-              <div class="game-hud__metric game-hud__metric--score" title="100 points per balanced column; successful completion adds 10 points per remaining second.">
+              <div class="game-hud__metric game-hud__metric--score" title="100 points per balanced column in each guide puzzle; completion adds 10 points per remaining second.">
                 <span>SCORE</span>
                 <strong id="hud-score">0000</strong>
                 <small>LIVE POINTS</small>
@@ -159,16 +159,29 @@
               <button class="hud-button hud-button--sound" type="button" id="hud-sound" aria-label="Mute game sound" aria-pressed="false">Sound on</button>
             </div>
           </section>
+          <section class="lesson-guide" id="lesson-guide" aria-label="Guided quarry objective" hidden>
+            <div class="lesson-guide__heading">
+              <span>QUARRY FIELD GUIDE</span>
+              <strong id="lesson-step-count">STEP 1 / 3</strong>
+            </div>
+            <ol class="lesson-guide__steps" aria-label="Lesson steps">
+              <li data-lesson-step="0"><span>01</span><small>Slide</small></li>
+              <li data-lesson-step="1"><span>02</span><small>Balance</small></li>
+              <li data-lesson-step="2"><span>03</span><small>Ledger</small></li>
+            </ol>
+            <h2 id="lesson-stage-title">Slide your first bead</h2>
+            <p id="lesson-stage-instruction">Move one bead on Rod 01 until its target reads 1. Drag it down, or select the bead and press Enter. Then check the sum.</p>
+          </section>
           <div class="challenge-bar">
             <div class="challenge-target"><span>THE REQUIRED SUM</span><strong id="target-value">07</strong></div>
             <div class="challenge-current"><span>YOUR COUNT</span><strong id="current-value" aria-live="polite">00</strong></div>
-            <div class="challenge-level"><span id="challenge-level-name">EMBER TRIAL</span> <span aria-hidden="true">·</span> <span id="challenge-level-roman">I</span></div>
+            <div class="challenge-level"><span id="challenge-level-name">SLIDE YOUR FIRST BEAD</span> <span aria-hidden="true">·</span> <span id="challenge-level-roman">1 / 3</span></div>
           </div>
           <div class="canvas-frame">
-            <div class="stage-label stage-label--left"><span aria-hidden="true">◇</span> THE VOID / 07 RODS</div>
+            <div class="stage-label stage-label--left"><span aria-hidden="true">◇</span> <span id="stage-environment-label">THE FORGOTTEN QUARRY / 07 RODS</span></div>
             <div class="stage-label stage-label--right">35 CRYSTALS <span aria-hidden="true">◇</span></div>
             <div class="game-state-overlay" id="game-state-overlay" hidden aria-hidden="true">
-              <span class="game-state-overlay__sigil" aria-hidden="true">Ⅱ</span>
+              <span class="game-state-overlay__sigil" id="game-overlay-sigil" aria-hidden="true">Ⅱ</span>
               <strong id="game-overlay-title">Trial paused</strong>
               <span id="game-overlay-message">The countdown is held. Resume when you are ready.</span>
             </div>
@@ -203,7 +216,7 @@
           <article class="instruction-card glass-panel"><span class="instruction-number">01</span><h2>Read the targets</h2><p>The amber number is the overall sum; the target beneath each rod shows that column's exact value. Match both levels of the puzzle.</p></article>
           <article class="instruction-card glass-panel"><span class="instruction-number">02</span><h2>Set each rod</h2><p>Drag a bead down to engage it or back up to rest; it snaps into place without crossing its neighbors. Or choose a rod button to add crystals. Each rod holds zero to five; activate it again at five to clear it.</p></article>
           <article class="instruction-card glass-panel"><span class="instruction-number">03</span><h2>Seal your answer</h2><p>Match every rod's displayed target sum, then choose <strong>Check the sum</strong>. Only a complete, exact board opens the next level.</p></article>
-          <article class="instruction-card glass-panel"><span class="instruction-number">04</span><h2>Mind the countdown</h2><p>Each trial lasts two minutes. Pause to hold the clock; when time expires, restart to begin a fresh attempt. Earn 100 points for each balanced rod and 10 bonus points for every second left when you seal the answer. The sound control toggles game tones.</p></article>
+          <article class="instruction-card glass-panel"><span class="instruction-number">04</span><h2>Mind the countdown</h2><p>Each trial lasts two minutes. Pause to hold the clock; when time expires, restart to begin a fresh attempt. Earn 100 points for each balanced rod in each guided puzzle and 10 bonus points for every second left when you seal the ledger. The sound control toggles game tones.</p></article>
         </div>
         <div class="instruction-tip"><span aria-hidden="true">✧</span><p><strong>Keeper's note</strong> — On the main menu, guide the explorer with the arrow keys or WASD; hold the on-screen arrows on smaller screens and avoid the quarry boulders. In a trial, drag beads with a mouse or touch. Focus the canvas, use Left/Right to choose a rod and Up/Down to select a bead, then press Enter or Space to slide it.</p></div>
         <button class="button button-primary" type="button" data-screen-target="levels">Choose a level <span class="button-arrow" aria-hidden="true">→</span></button>

@@ -19,12 +19,69 @@ export class GameState {
     }
 
     this.levels = {};
+    this.levelStages = {};
     for (const [levelKey, puzzle] of Object.entries(levels)) {
       const levelNumber = Number(levelKey);
       if (!Number.isInteger(levelNumber) || levelNumber < 1) {
         throw new RangeError(`Puzzle level "${levelKey}" must be a positive integer.`);
       }
-      this.levels[levelNumber] = normalizePuzzleConfig(puzzle, columnCount, beadsPerColumn);
+      if (!puzzle || typeof puzzle !== "object") {
+        throw new TypeError("Each puzzle must be a configuration object.");
+      }
+
+      const { stages, ...puzzleConfig } = puzzle;
+      this.levels[levelNumber] = normalizePuzzleConfig(puzzleConfig, columnCount, beadsPerColumn);
+      if (stages !== undefined) {
+        if (!Array.isArray(stages) || stages.length === 0) {
+          throw new TypeError(`Puzzle level ${levelNumber} stages must be a non-empty array.`);
+        }
+        this.levelStages[levelNumber] = stages.map((stage, index) => {
+          if (
+            !stage
+            || typeof stage !== "object"
+            || typeof stage.title !== "string"
+            || stage.title.trim().length === 0
+            || typeof stage.instruction !== "string"
+            || stage.instruction.trim().length === 0
+            || !Array.isArray(stage.activeColumns)
+            || stage.activeColumns.length === 0
+            || new Set(stage.activeColumns).size !== stage.activeColumns.length
+            || stage.activeColumns.some((column) => (
+              !Number.isInteger(column) || column < 0 || column >= columnCount
+            ))
+          ) {
+            throw new TypeError(`Puzzle level ${levelNumber} stage ${index + 1} has invalid guidance.`);
+          }
+
+          const { title, instruction, activeColumns, ...stagePuzzle } = stage;
+          const normalizedStage = normalizePuzzleConfig(
+            {
+              ...puzzleConfig,
+              ...stagePuzzle,
+              timeLimitSeconds: puzzleConfig.timeLimitSeconds,
+              beadValues: puzzleConfig.beadValues,
+            },
+            columnCount,
+            beadsPerColumn,
+          );
+          if (
+            normalizedStage.columnTargets.some(
+              (target, column) => (target > 0) !== activeColumns.includes(column),
+            )
+          ) {
+            throw new RangeError(
+              `Puzzle level ${levelNumber} stage ${index + 1} activeColumns must match its positive targets.`,
+            );
+          }
+
+          return {
+            ...normalizedStage,
+            title,
+            instruction,
+            activeColumns: [...activeColumns],
+          };
+        });
+      }
     }
 
     this.columnCount = columnCount;
@@ -42,6 +99,8 @@ export class GameState {
     this.total = 0;
     this.status = "ready";
     this.timeRemaining = this.levels[1].timeLimitSeconds;
+    this.stageIndex = 0;
+    this.earnedScore = 0;
     this.selectedColumn = 0;
     this.listeners = new Set();
   }
@@ -55,15 +114,26 @@ export class GameState {
   }
 
   getSnapshot() {
-    const puzzle = this.levels[this.level];
+    const levelPuzzle = this.levels[this.level];
+    const stages = this.levelStages[this.level];
+    const puzzle = stages ? stages[this.stageIndex] : levelPuzzle;
     const columnSums = this.abacus.getColumnSums();
-    const balancedColumns = columnSums.reduce(
-      (count, sum, index) => count + Number(sum === puzzle.columnTargets[index]),
+    const activeColumns = puzzle.activeColumns
+      ?? Array.from({ length: this.columnCount }, (_, column) => column);
+    const balancedColumns = activeColumns.reduce(
+      (count, column) => count + Number(columnSums[column] === puzzle.columnTargets[column]),
       0,
     );
-    const isComplete = balancedColumns === this.columnCount;
+    const isComplete = columnSums.every((sum, index) => sum === puzzle.columnTargets[index]);
     return {
       level: this.level,
+      levelName: levelPuzzle.name,
+      stageIndex: this.stageIndex,
+      stageCount: stages ? stages.length : 1,
+      stageTitle: puzzle.title ?? "",
+      stageInstruction: puzzle.instruction ?? "",
+      isGuided: Boolean(stages),
+      activeColumns: [...activeColumns],
       target: puzzle.target,
       timeLimitSeconds: puzzle.timeLimitSeconds,
       timeRemaining: this.timeRemaining,
@@ -72,8 +142,9 @@ export class GameState {
       columnTargets: [...puzzle.columnTargets],
       columnSums,
       balancedColumns,
-      progressPercent: Math.round((balancedColumns / this.columnCount) * 100),
-      score: balancedColumns * 100
+      progressColumnCount: activeColumns.length,
+      progressPercent: Math.round((balancedColumns / activeColumns.length) * 100),
+      score: this.earnedScore + balancedColumns * 100
         + (this.status === "complete" ? Math.ceil(this.timeRemaining) * 10 : 0),
       columnValidation: columnSums.map((sum, index) => {
         if (this.status === "ready") {
@@ -103,6 +174,8 @@ export class GameState {
     this.total = 0;
     this.status = "ready";
     this.timeRemaining = this.levels[level].timeLimitSeconds;
+    this.stageIndex = 0;
+    this.earnedScore = 0;
     this.emit("levelChanged");
     return true;
   }
@@ -112,6 +185,8 @@ export class GameState {
     this.total = 0;
     this.status = "ready";
     this.timeRemaining = this.levels[this.level].timeLimitSeconds;
+    this.stageIndex = 0;
+    this.earnedScore = 0;
     this.emit("levelRestarted");
   }
 
@@ -223,13 +298,25 @@ export class GameState {
   }
 
   checkAnswer() {
-    if (this.status === "timeup") {
+    if (this.isBoardLocked()) {
       return false;
     }
-    const puzzle = this.levels[this.level];
+    const stages = this.levelStages[this.level];
+    const puzzle = stages ? stages[this.stageIndex] : this.levels[this.level];
     const columnSums = this.abacus.getColumnSums();
     const isCorrect = this.total === puzzle.target
       && columnSums.every((sum, index) => sum === puzzle.columnTargets[index]);
+
+    if (isCorrect && stages && this.stageIndex < stages.length - 1) {
+      this.earnedScore += puzzle.activeColumns.length * 100;
+      this.stageIndex += 1;
+      this.abacus.clear();
+      this.total = 0;
+      this.status = "ready";
+      this.emit("stageAdvanced");
+      return true;
+    }
+
     this.status = isCorrect ? "complete" : "incorrect";
     this.emit("answerChecked");
     return isCorrect;

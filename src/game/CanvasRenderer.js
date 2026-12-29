@@ -23,6 +23,13 @@ export class CanvasRenderer {
     if (!backgroundContext) {
       throw new Error("A 2D context could not be created for the cached game background.");
     }
+    this.calmBackgroundCanvas = document.createElement("canvas");
+    this.calmBackgroundCanvas.width = CANVAS_WIDTH;
+    this.calmBackgroundCanvas.height = CANVAS_HEIGHT;
+    const calmBackgroundContext = this.calmBackgroundCanvas.getContext("2d");
+    if (!calmBackgroundContext) {
+      throw new Error("A 2D context could not be created for the calm quarry background.");
+    }
     this.ashParticles = Array.from({ length: 16 }, () => {
       const band = QUARRY_ASH_BANDS[Math.floor(Math.random() * QUARRY_ASH_BANDS.length)];
       return {
@@ -38,7 +45,9 @@ export class CanvasRenderer {
         phase: Math.random() * Math.PI * 2,
       };
     });
+    this.calmAshParticles = this.ashParticles.slice(0, 6);
     this.drawBackground(backgroundContext);
+    this.drawBackground(calmBackgroundContext, { calm: true });
   }
 
   render(context, elapsedTime = 0, counts = [], options = {}) {
@@ -46,33 +55,34 @@ export class CanvasRenderer {
       context.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
     }
     if (options.drawBackground !== false) {
-      context.drawImage(this.backgroundCanvas, 0, 0);
-      this.drawAtmosphere(context, elapsedTime);
+      const calm = options.environment === "calm";
+      context.drawImage(calm ? this.calmBackgroundCanvas : this.backgroundCanvas, 0, 0);
+      this.drawAtmosphere(context, elapsedTime, calm);
     }
     this.drawAbacus(context, elapsedTime, counts, options);
   }
 
-  drawBackground(context) {
+  drawBackground(context, { calm = false } = {}) {
     const background = context.createLinearGradient(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-    background.addColorStop(0, "#141116");
-    background.addColorStop(0.52, "#0b0d11");
+    background.addColorStop(0, calm ? "#141a1d" : "#141116");
+    background.addColorStop(0.52, calm ? "#0e1215" : "#0b0d11");
     background.addColorStop(1, COLORS.background);
     context.fillStyle = background;
     context.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
     const emberGlow = context.createRadialGradient(170, 450, 8, 170, 450, 390);
-    emberGlow.addColorStop(0, "rgba(255, 91, 48, 0.12)");
-    emberGlow.addColorStop(1, "rgba(255, 91, 48, 0)");
+    emberGlow.addColorStop(0, calm ? "rgba(214, 174, 116, 0.035)" : "rgba(255, 91, 48, 0.12)");
+    emberGlow.addColorStop(1, calm ? "rgba(214, 174, 116, 0)" : "rgba(255, 91, 48, 0)");
     context.fillStyle = emberGlow;
     context.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
     const crystalGlow = context.createRadialGradient(810, 85, 5, 810, 85, 350);
-    crystalGlow.addColorStop(0, "rgba(89, 205, 220, 0.09)");
+    crystalGlow.addColorStop(0, calm ? "rgba(132, 190, 193, 0.065)" : "rgba(89, 205, 220, 0.09)");
     crystalGlow.addColorStop(1, "rgba(89, 205, 220, 0)");
     context.fillStyle = crystalGlow;
     context.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-    context.strokeStyle = "rgba(178, 191, 194, 0.035)";
+    context.strokeStyle = calm ? "rgba(178, 191, 194, 0.022)" : "rgba(178, 191, 194, 0.035)";
     context.lineWidth = 1;
     for (let x = 0; x <= CANVAS_WIDTH; x += 48) {
       context.beginPath();
@@ -87,14 +97,14 @@ export class CanvasRenderer {
       context.stroke();
     }
 
-    this.drawQuarryEnvironment(context);
+    this.drawQuarryEnvironment(context, { calm });
   }
 
-  drawQuarryEnvironment(context) {
+  drawQuarryEnvironment(context, { calm = false } = {}) {
     context.save();
     const upperRidge = context.createLinearGradient(0, 0, 0, 68);
-    upperRidge.addColorStop(0, "rgba(26, 29, 34, 0.82)");
-    upperRidge.addColorStop(1, "rgba(19, 20, 24, 0.18)");
+    upperRidge.addColorStop(0, calm ? "rgba(30, 39, 43, 0.72)" : "rgba(26, 29, 34, 0.82)");
+    upperRidge.addColorStop(1, calm ? "rgba(19, 27, 30, 0.14)" : "rgba(19, 20, 24, 0.18)");
     context.fillStyle = upperRidge;
     context.beginPath();
     context.moveTo(0, 42);
@@ -126,8 +136,8 @@ export class CanvasRenderer {
     context.fill();
 
     const lowerShelf = context.createLinearGradient(0, 480, 0, CANVAS_HEIGHT);
-    lowerShelf.addColorStop(0, "#111316");
-    lowerShelf.addColorStop(0.55, "#0b0d10");
+    lowerShelf.addColorStop(0, calm ? "#121719" : "#111316");
+    lowerShelf.addColorStop(0.55, calm ? "#0c1113" : "#0b0d10");
     lowerShelf.addColorStop(1, "#08090c");
     context.fillStyle = lowerShelf;
     context.beginPath();
@@ -160,14 +170,16 @@ export class CanvasRenderer {
     context.closePath();
     context.fill();
 
-    this.drawLavaFissure(context, [
-      [18, 531], [36, 525], [47, 530], [59, 518], [78, 522], [102, 505],
-    ]);
-    this.drawLavaFissure(context, [
-      [858, 524], [875, 516], [888, 521], [901, 508], [919, 512], [941, 499],
-    ]);
-    this.drawCrystalCluster(context, 34, 526, 0.75);
-    this.drawCrystalCluster(context, 894, 526, 0.68);
+    if (!calm) {
+      this.drawLavaFissure(context, [
+        [18, 531], [36, 525], [47, 530], [59, 518], [78, 522], [102, 505],
+      ]);
+      this.drawLavaFissure(context, [
+        [858, 524], [875, 516], [888, 521], [901, 508], [919, 512], [941, 499],
+      ]);
+    }
+    this.drawCrystalCluster(context, 34, 526, 0.75, calm ? 0.24 : 0.45);
+    this.drawCrystalCluster(context, 894, 526, 0.68, calm ? 0.24 : 0.45);
     context.restore();
   }
 
@@ -190,9 +202,9 @@ export class CanvasRenderer {
     context.restore();
   }
 
-  drawCrystalCluster(context, x, baseline, scale) {
+  drawCrystalCluster(context, x, baseline, scale, opacity = 0.45) {
     context.save();
-    context.globalAlpha = 0.45;
+    context.globalAlpha = opacity;
     context.shadowColor = COLORS.crystal;
     context.shadowBlur = 11;
     for (const crystal of [
@@ -220,13 +232,13 @@ export class CanvasRenderer {
     context.restore();
   }
 
-  drawAtmosphere(context, elapsedTime) {
+  drawAtmosphere(context, elapsedTime, calm = false) {
     const drift = Math.sin(elapsedTime * 0.00012) * 18;
     context.save();
-    context.globalAlpha = 0.28;
+    context.globalAlpha = calm ? 0.16 : 0.28;
 
     const lowFog = context.createRadialGradient(477 + drift, 510, 5, 477 + drift, 510, 270);
-    lowFog.addColorStop(0, "rgba(142, 71, 54, 0.23)");
+    lowFog.addColorStop(0, calm ? "rgba(112, 145, 145, 0.13)" : "rgba(142, 71, 54, 0.23)");
     lowFog.addColorStop(0.55, "rgba(89, 87, 100, 0.1)");
     lowFog.addColorStop(1, "rgba(20, 25, 30, 0)");
     context.fillStyle = lowFog;
@@ -252,7 +264,8 @@ export class CanvasRenderer {
 
     context.globalAlpha = 1;
     context.fillStyle = "#d6c9b8";
-    for (const ash of this.ashParticles) {
+    const particles = calm ? this.calmAshParticles : this.ashParticles;
+    for (const ash of particles) {
       const horizontal = (
         ash.x - ash.minX
         + ash.width
@@ -262,7 +275,8 @@ export class CanvasRenderer {
         (ash.y - ash.minY - elapsedTime * 0.001 * ash.speed) % ash.height
         + ash.height
       ) % ash.height;
-      context.globalAlpha = 0.08 + (Math.sin(elapsedTime * 0.001 + ash.phase) + 1) * 0.025;
+      const particleOpacity = 0.08 + (Math.sin(elapsedTime * 0.001 + ash.phase) + 1) * 0.025;
+      context.globalAlpha = calm ? particleOpacity * 0.45 : particleOpacity;
       context.beginPath();
       context.ellipse(
         ash.minX + horizontal,
@@ -280,10 +294,13 @@ export class CanvasRenderer {
 
   drawAbacus(context, elapsedTime, counts, options) {
     const frame = ABACUS_LAYOUT.frame;
-    const glow = 0.12 + Math.sin(elapsedTime / 1800) * 0.025;
+    const calm = options.environment === "calm";
+    const glow = calm
+      ? 0.055 + Math.sin(elapsedTime / 2400) * 0.01
+      : 0.12 + Math.sin(elapsedTime / 1800) * 0.025;
 
     context.save();
-    context.shadowColor = `rgba(255, 108, 57, ${glow})`;
+    context.shadowColor = calm ? `rgba(120, 190, 193, ${glow})` : `rgba(255, 108, 57, ${glow})`;
     context.shadowBlur = 34;
     context.fillStyle = COLORS.frame;
     this.roundRect(context, frame.x, frame.y, frame.width, frame.height, 15);
@@ -291,7 +308,7 @@ export class CanvasRenderer {
     context.restore();
 
     const frameEdge = context.createLinearGradient(frame.x, frame.y, frame.x + frame.width, frame.y + frame.height);
-    frameEdge.addColorStop(0, "rgba(255, 149, 83, 0.48)");
+    frameEdge.addColorStop(0, calm ? "rgba(165, 195, 188, 0.3)" : "rgba(255, 149, 83, 0.48)");
     frameEdge.addColorStop(0.48, COLORS.frameEdge);
     frameEdge.addColorStop(1, "rgba(109, 200, 210, 0.34)");
     context.strokeStyle = frameEdge;

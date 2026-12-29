@@ -229,6 +229,7 @@ export class Game {
       columnValidation: this.snapshot.columnValidation,
       assembly: this.snapshot.assembly,
       selectedBeadId: this.selectedBeadId,
+      environment: this.snapshot.level === 1 ? "calm" : "standard",
     });
   }
 
