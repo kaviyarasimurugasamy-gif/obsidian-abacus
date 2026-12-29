@@ -304,7 +304,13 @@ export class CanvasRenderer {
     this.roundRect(context, inner.x, inner.y, inner.width, inner.height, 8);
     context.fill();
 
-    this.drawTargetIndicator(context, inner, options.target, options.total || 0);
+    this.drawTargetIndicator(
+      context,
+      inner,
+      options.target,
+      options.total || 0,
+      options.isComplete === true,
+    );
     this.drawRail(context, inner.x + 12, ABACUS_LAYOUT.upperRailY, inner.width - 24);
     this.drawRail(context, inner.x + 12, ABACUS_LAYOUT.lowerRailY, inner.width - 24);
     this.drawBeads(
@@ -316,9 +322,16 @@ export class CanvasRenderer {
       options.selectedBeadId,
       options.assembly,
     );
+    this.drawColumnIndicators(
+      context,
+      options.assembly,
+      options.columnTargets,
+      options.columnSums,
+      options.columnValidation,
+    );
   }
 
-  drawTargetIndicator(context, inner, target, total) {
+  drawTargetIndicator(context, inner, target, total, isComplete) {
     if (!Number.isInteger(target)) {
       return;
     }
@@ -340,7 +353,7 @@ export class CanvasRenderer {
     context.fillStyle = "rgba(224, 214, 194, 0.76)";
     context.fillText("TARGET SUM", centerX, 109);
     context.font = "bold 11px monospace";
-    context.fillStyle = total === target ? COLORS.crystal : COLORS.railHighlight;
+    context.fillStyle = isComplete ? COLORS.crystal : COLORS.railHighlight;
     context.fillText(String(target).padStart(2, "0"), centerX, 120);
 
     const meter = { x: centerX - 52, y: 132, width: 104, height: 2 };
@@ -348,13 +361,46 @@ export class CanvasRenderer {
     this.roundRect(context, meter.x, meter.y, meter.width, meter.height, 1);
     context.fill();
     const progress = Math.min(Math.max(total / Math.max(target, 1), 0), 1);
-    const progressColor = total === target ? COLORS.crystal : COLORS.bead;
+    const progressColor = isComplete ? COLORS.crystal : COLORS.bead;
     context.fillStyle = progressColor;
     context.shadowColor = progressColor;
     context.shadowBlur = 5;
     if (progress > 0) {
       this.roundRect(context, meter.x, meter.y, meter.width * progress, meter.height, 1);
       context.fill();
+    }
+    context.restore();
+  }
+
+  drawColumnIndicators(context, assembly, targets, sums, validation) {
+    if (
+      !assembly
+      || !Array.isArray(targets)
+      || !Array.isArray(sums)
+      || !Array.isArray(validation)
+    ) {
+      return;
+    }
+
+    const columnSpacing = ABACUS_LAYOUT.inner.width / (assembly.columns.length + 1);
+    context.save();
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.font = "7px monospace";
+    for (const column of assembly.columns) {
+      const state = validation[column.index];
+      const color = state === "correct"
+        ? COLORS.crystal
+        : state === "incorrect" ? COLORS.bead : "rgba(224, 214, 194, 0.62)";
+      context.fillStyle = "rgba(5, 8, 11, 0.78)";
+      this.roundRect(context, column.x - columnSpacing * 0.31, 451, columnSpacing * 0.62, 13, 3);
+      context.fill();
+      context.fillStyle = color;
+      context.fillText(
+        `Σ ${sums[column.index]}/${targets[column.index]}`,
+        column.x,
+        457.5,
+      );
     }
     context.restore();
   }

@@ -29,6 +29,7 @@ src/
     AudioController.js    Adjustable synthesized game tones
     MenuScene.js          Parallax quarry, fog, ash, and explorer input
     Explorer.js           Animated explorer movement, facing, and rock collisions
+    puzzles.js            Reusable puzzle targets and bead-value configurations
     constants.js          Shared canvas dimensions and game palette
   styles/
     main.css              Design tokens, components, responsive styles
@@ -46,7 +47,7 @@ The app includes the cinematic main menu, level selection, play, instructions, s
 
 In a trial, each of the seven rods holds zero to five individually identified unit beads. Build the displayed total with the rod buttons or drag an individual bead down to engage it and back up to rest; it snaps into place without crossing its neighbors. The canvas also supports touch and keyboard selection. The Ember Trial target is 7; completing it unlocks the Tide of Glass target of 23.
 
-The reusable game engine uses a fixed 60 Hz simulation step with capped frame deltas, a centralized observable game state, device-pixel-ratio-aware resizing, and shared pointer hit tests. Each bead has a stable ID, unit value, column and rail association, and bounded animated position. Captured Pointer Events drag beads with snapping and overlap-safe bounds; arrow-key selection and Enter/Space operate on the same gameplay state. Both playable levels use the same engine and renderer.
+The reusable game engine uses a fixed 60 Hz simulation step with capped frame deltas, a centralized observable game state, device-pixel-ratio-aware resizing, and shared pointer hit tests. Each bead has a stable ID, configured numeric value, column and rail association, and bounded animated position. Puzzle configurations define both the overall target and each rod's target sum; live indicators mark correct and incorrect columns. A trial completes only when every column target matches. Captured Pointer Events drag beads with snapping and overlap-safe bounds; arrow-key selection and Enter/Space operate on the same weighted gameplay state.
 
 The main-menu explorer moves smoothly with the arrow keys or WASD, idles with subtle breathing and lantern animation, and collides with quarry rocks and world boundaries. Smaller screens provide hold-to-move directional controls.
 

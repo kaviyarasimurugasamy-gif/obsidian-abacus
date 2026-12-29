@@ -1,14 +1,15 @@
 import { BEADS_PER_COLUMN, COLUMN_COUNT } from "./constants.js";
 import { AbacusAssembly } from "./AbacusAssembly.js";
+import { normalizePuzzleConfig } from "./puzzles.js";
 
 export class GameState {
   constructor({ levels, progress, columnCount = COLUMN_COUNT, beadsPerColumn = BEADS_PER_COLUMN }) {
     if (
       !levels
+      || typeof levels !== "object"
       || !Object.prototype.hasOwnProperty.call(levels, 1)
-      || !Object.values(levels).every((level) => Number.isInteger(level.target) && level.target >= 0)
     ) {
-      throw new TypeError("GameState requires level one and non-negative integer level targets.");
+      throw new TypeError("GameState requires a level-one puzzle configuration.");
     }
     if (!Number.isInteger(columnCount) || columnCount < 1) {
       throw new RangeError("GameState columnCount must be a positive integer.");
@@ -17,10 +18,22 @@ export class GameState {
       throw new RangeError("GameState beadsPerColumn must be a positive integer.");
     }
 
-    this.levels = levels;
+    this.levels = {};
+    for (const [levelKey, puzzle] of Object.entries(levels)) {
+      const levelNumber = Number(levelKey);
+      if (!Number.isInteger(levelNumber) || levelNumber < 1) {
+        throw new RangeError(`Puzzle level "${levelKey}" must be a positive integer.`);
+      }
+      this.levels[levelNumber] = normalizePuzzleConfig(puzzle, columnCount, beadsPerColumn);
+    }
+
     this.columnCount = columnCount;
     this.beadsPerColumn = beadsPerColumn;
-    this.abacus = new AbacusAssembly({ columnCount, beadsPerColumn });
+    this.abacus = new AbacusAssembly({
+      columnCount,
+      beadsPerColumn,
+      beadValues: this.levels[1].beadValues,
+    });
     this.progress = {
       level1Complete: Boolean(progress && progress.level1Complete === true),
       level2Complete: Boolean(progress && progress.level1Complete === true && progress.level2Complete === true),
@@ -41,11 +54,23 @@ export class GameState {
   }
 
   getSnapshot() {
+    const puzzle = this.levels[this.level];
+    const columnSums = this.abacus.getColumnSums();
+    const isComplete = columnSums.every((sum, index) => sum === puzzle.columnTargets[index]);
     return {
       level: this.level,
-      target: this.levels[this.level].target,
+      target: puzzle.target,
       beads: this.abacus.getColumnCounts(),
       assembly: this.abacus.getSnapshot(),
+      columnTargets: [...puzzle.columnTargets],
+      columnSums,
+      columnValidation: columnSums.map((sum, index) => {
+        if (this.status === "ready") {
+          return "pending";
+        }
+        return sum === puzzle.columnTargets[index] ? "correct" : "incorrect";
+      }),
+      isComplete,
       total: this.total,
       status: this.status,
       selectedColumn: this.selectedColumn,
@@ -62,6 +87,7 @@ export class GameState {
     }
 
     this.level = level;
+    this.abacus.setBeadValues(this.levels[level].beadValues);
     this.abacus.clear();
     this.total = 0;
     this.status = "ready";
@@ -146,7 +172,10 @@ export class GameState {
   }
 
   checkAnswer() {
-    const isCorrect = this.total === this.levels[this.level].target;
+    const puzzle = this.levels[this.level];
+    const columnSums = this.abacus.getColumnSums();
+    const isCorrect = this.total === puzzle.target
+      && columnSums.every((sum, index) => sum === puzzle.columnTargets[index]);
     this.status = isCorrect ? "complete" : "incorrect";
     this.emit("answerChecked");
     return isCorrect;

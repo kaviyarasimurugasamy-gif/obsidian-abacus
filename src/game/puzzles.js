@@ -1,0 +1,146 @@
+import { BEADS_PER_COLUMN, COLUMN_COUNT } from "./constants.js";
+
+const UNIT_BEAD_VALUES = Object.freeze(
+  Array.from(
+    { length: COLUMN_COUNT },
+    () => Object.freeze(Array(BEADS_PER_COLUMN).fill(1)),
+  ),
+);
+
+export const PUZZLES = Object.freeze({
+  1: Object.freeze({
+    name: "Ember Trial",
+    roman: "I",
+    target: 7,
+    columnTargets: Object.freeze([1, 1, 1, 1, 1, 1, 1]),
+    beadValues: UNIT_BEAD_VALUES,
+  }),
+  2: Object.freeze({
+    name: "Tide of Glass",
+    roman: "II",
+    target: 23,
+    columnTargets: Object.freeze([3, 3, 3, 3, 3, 3, 5]),
+    beadValues: UNIT_BEAD_VALUES,
+  }),
+});
+
+function getReachableSums(values) {
+  const sums = new Set([0]);
+  for (const value of values) {
+    for (const sum of [...sums]) {
+      sums.add(sum + value);
+    }
+  }
+  return [...sums].sort((first, second) => first - second);
+}
+
+function distributeTarget(target, reachableSums) {
+  const cache = new Map();
+  const choose = (column, remaining) => {
+    if (column === reachableSums.length) {
+      return remaining === 0 ? [] : null;
+    }
+
+    const key = `${column}:${remaining}`;
+    if (cache.has(key)) {
+      return cache.get(key);
+    }
+
+    const columnsLeft = reachableSums.length - column;
+    const options = reachableSums[column]
+      .filter((sum) => sum <= remaining)
+      .sort((first, second) => (
+        Math.abs(first - remaining / columnsLeft)
+        - Math.abs(second - remaining / columnsLeft)
+      ));
+    for (const sum of options) {
+      const rest = choose(column + 1, remaining - sum);
+      if (rest) {
+        const result = [sum, ...rest];
+        cache.set(key, result);
+        return result;
+      }
+    }
+
+    cache.set(key, null);
+    return null;
+  };
+  return choose(0, target);
+}
+
+export function normalizePuzzleConfig(puzzle, columnCount, beadsPerColumn) {
+  if (!puzzle || typeof puzzle !== "object") {
+    throw new TypeError("Each puzzle must be a configuration object.");
+  }
+
+  const beadValues = puzzle.beadValues ?? Array.from(
+    { length: columnCount },
+    () => Array(beadsPerColumn).fill(1),
+  );
+  if (
+    !Array.isArray(beadValues)
+    || beadValues.length !== columnCount
+    || beadValues.some((column) => (
+      !Array.isArray(column)
+      || column.length !== beadsPerColumn
+      || column.some((value) => !Number.isSafeInteger(value) || value < 1)
+    ))
+  ) {
+    throw new RangeError("Puzzle beadValues must provide a positive integer value for every bead.");
+  }
+
+  const normalizedBeadValues = beadValues.map((column) => [...column]);
+  const capacities = normalizedBeadValues.map(
+    (column) => column.reduce((sum, value) => sum + value, 0),
+  );
+  if (
+    capacities.some((capacity) => !Number.isSafeInteger(capacity))
+    || !Number.isSafeInteger(capacities.reduce((sum, capacity) => sum + capacity, 0))
+  ) {
+    throw new RangeError("Puzzle bead values exceed safe integer arithmetic.");
+  }
+  const reachableSums = normalizedBeadValues.map(getReachableSums);
+  const target = puzzle.target;
+  if (target !== undefined && (!Number.isSafeInteger(target) || target < 0)) {
+    throw new RangeError("Puzzle target must be a non-negative integer.");
+  }
+
+  let columnTargets;
+  if (puzzle.columnTargets === undefined) {
+    if (target === undefined) {
+      throw new TypeError("Puzzle configuration requires a target or columnTargets.");
+    }
+
+    columnTargets = distributeTarget(target, reachableSums);
+    if (!columnTargets) {
+      throw new RangeError("Puzzle target cannot be distributed across the configured bead values.");
+    }
+  } else {
+    columnTargets = puzzle.columnTargets;
+  }
+
+  if (
+    !Array.isArray(columnTargets)
+    || columnTargets.length !== columnCount
+    || columnTargets.some((value, column) => (
+      !Number.isSafeInteger(value)
+      || value < 0
+      || value > capacities[column]
+      || !reachableSums[column].includes(value)
+    ))
+  ) {
+    throw new RangeError("Puzzle columnTargets must fit the configured bead values.");
+  }
+
+  const columnTargetTotal = columnTargets.reduce((sum, value) => sum + value, 0);
+  if (target !== undefined && target !== columnTargetTotal) {
+    throw new RangeError("Puzzle target must equal the sum of its columnTargets.");
+  }
+
+  return {
+    ...puzzle,
+    target: target ?? columnTargetTotal,
+    columnTargets: [...columnTargets],
+    beadValues: normalizedBeadValues,
+  };
+}

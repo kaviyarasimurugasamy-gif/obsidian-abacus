@@ -3,6 +3,7 @@ import { Game } from "./game/Game.js";
 import { GameState } from "./game/GameState.js";
 import { MenuScene } from "./game/MenuScene.js";
 import { BEADS_PER_COLUMN, COLUMN_COUNT } from "./game/constants.js";
+import { PUZZLES as LEVELS } from "./game/puzzles.js";
 
 const STORAGE_KEYS = {
   settings: "obsidian-abacus-settings",
@@ -10,10 +11,6 @@ const STORAGE_KEYS = {
 };
 const DEFAULT_SETTINGS = { volume: 65, reduceMotion: false };
 const DEFAULT_PROGRESS = { level1Complete: false, level2Complete: false };
-const LEVELS = {
-  1: { target: 7, name: "Ember Trial", roman: "I" },
-  2: { target: 23, name: "Tide of Glass", roman: "II" },
-};
 
 function readStoredValue(key, fallback, isValid) {
   const rawValue = window.localStorage.getItem(key);
@@ -126,15 +123,29 @@ function updateRodControls(board) {
   for (const button of rodControls.querySelectorAll("[data-column]")) {
     const column = Number(button.dataset.column);
     const count = board.beads[column];
-    const action = count === BEADS_PER_COLUMN ? "Activate to clear this rod." : "Activate to add one crystal.";
+    const sum = board.columnSums[column];
+    const target = board.columnTargets[column];
+    const validation = board.columnValidation[column];
+    const action = count === BEADS_PER_COLUMN ? "Activate to clear this rod." : "Activate to add a bead.";
+    const validationText = validation === "pending"
+      ? "not checked"
+      : validation;
     button.setAttribute(
       "aria-label",
-      `Rod ${column + 1}: ${count} of ${BEADS_PER_COLUMN} crystals. ${action}`,
+      `Rod ${column + 1}: ${count} of ${BEADS_PER_COLUMN} beads, sum ${sum}, target ${target}, ${validationText}. ${action}`,
     );
     button.classList.toggle("is-selected", column === board.selectedColumn);
+    button.classList.toggle("is-pending", validation === "pending");
+    button.classList.toggle("is-correct", validation === "correct");
+    button.classList.toggle("is-incorrect", validation === "incorrect");
     button.querySelector(".rod-count").textContent = `${count} / ${BEADS_PER_COLUMN}`;
+    const indicator = validation === "correct"
+      ? "✓"
+      : validation === "incorrect" ? "×" : "Σ";
+    button.querySelector(".rod-target").textContent = `${indicator} ${sum} / ${target}`;
+    const columnBeads = board.assembly.beads.filter((bead) => bead.columnIndex === column);
     button.querySelectorAll(".rod-bead").forEach((bead, index) => {
-      bead.classList.toggle("is-set", index < count);
+      bead.classList.toggle("is-set", columnBeads[index].active);
     });
   }
 }
@@ -150,6 +161,9 @@ function buildRodControls() {
     label.className = "rod-label";
     label.textContent = `ROD 0${column + 1}`;
 
+    const target = document.createElement("span");
+    target.className = "rod-target";
+
     const beads = document.createElement("span");
     beads.className = "rod-beads";
     beads.setAttribute("aria-hidden", "true");
@@ -161,7 +175,7 @@ function buildRodControls() {
 
     const count = document.createElement("span");
     count.className = "rod-count";
-    button.append(label, beads, count);
+    button.append(label, target, beads, count);
     rodControls.append(button);
   }
 }
@@ -170,7 +184,9 @@ function handleBoardChange(board, reason) {
   currentValue.textContent = String(board.total).padStart(2, "0");
   updateRodControls(board);
   if (reason === "boardChanged") {
-    gameFeedback.textContent = `Current count: ${board.total}. Target: ${board.target}.`;
+    gameFeedback.textContent = board.isComplete
+      ? "Every column matches its target. Check the sum to seal the trial."
+      : `Current sum: ${board.total}. Target: ${board.target}.`;
     audio.playCue(280 + board.total * 14, 0.075);
   }
 }
@@ -265,7 +281,14 @@ function checkAnswer() {
   const isCorrect = gameState.checkAnswer();
   const board = gameState.getSnapshot();
   if (!isCorrect) {
-    gameFeedback.textContent = `Not quite. Your count is ${board.total}; the target is ${board.target}. Adjust the rods and try again.`;
+    const incorrectColumns = board.columnValidation.filter((status) => status === "incorrect").length;
+    const rodMessage = incorrectColumns === 1
+      ? "1 rod still misses its target."
+      : `${incorrectColumns} rods still miss their targets.`;
+    const totalMessage = board.total === board.target
+      ? "The overall sum is right, but"
+      : `Overall sum ${board.total} / ${board.target};`;
+    gameFeedback.textContent = `${totalMessage} ${rodMessage} Adjust the highlighted rods and try again.`;
     audio.playCue(190, 0.16);
     return;
   }

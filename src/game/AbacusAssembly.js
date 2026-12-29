@@ -13,6 +13,7 @@ export class AbacusAssembly {
     columnCount = COLUMN_COUNT,
     beadsPerColumn = BEADS_PER_COLUMN,
     layout = ABACUS_LAYOUT,
+    beadValues,
   } = {}) {
     if (!Number.isInteger(columnCount) || columnCount < 1) {
       throw new RangeError("AbacusAssembly columnCount must be a positive integer.");
@@ -120,6 +121,9 @@ export class AbacusAssembly {
 
     for (let column = 0; column < this.columnCount; column += 1) {
       this.layoutColumn(column);
+    }
+    if (beadValues !== undefined) {
+      this.setBeadValues(beadValues);
     }
     this.validate();
   }
@@ -242,6 +246,25 @@ export class AbacusAssembly {
     }
   }
 
+  setBeadValues(beadValues) {
+    if (
+      !Array.isArray(beadValues)
+      || beadValues.length !== this.columnCount
+      || beadValues.some((column) => (
+        !Array.isArray(column)
+        || column.length !== this.beadsPerColumn
+        || column.some((value) => !Number.isSafeInteger(value) || value < 1)
+      ))
+    ) {
+      throw new RangeError("Bead values must provide a positive integer value for every bead.");
+    }
+
+    for (const bead of this.beads) {
+      bead.value = beadValues[bead.columnIndex][bead.index];
+    }
+    this.validate();
+  }
+
   update(deltaTime) {
     if (!Number.isFinite(deltaTime) || deltaTime < 0) {
       throw new RangeError("AbacusAssembly update delta must be a non-negative finite number.");
@@ -320,6 +343,18 @@ export class AbacusAssembly {
     return this.columns.map((column) => this.getColumnCount(column.index));
   }
 
+  getColumnSum(columnIndex) {
+    this.validateColumn(columnIndex);
+    return this.beads.reduce(
+      (sum, bead) => sum + (bead.columnIndex === columnIndex && bead.active ? bead.value : 0),
+      0,
+    );
+  }
+
+  getColumnSums() {
+    return this.columns.map((column) => this.getColumnSum(column.index));
+  }
+
   getTotal() {
     return this.beads.reduce((sum, bead) => sum + (bead.active ? bead.value : 0), 0);
   }
@@ -362,7 +397,7 @@ export class AbacusAssembly {
       const rail = this.rails[bead.columnIndex];
       if (
         beadIds.has(bead.id)
-        || !Number.isInteger(bead.value)
+        || !Number.isSafeInteger(bead.value)
         || bead.value < 1
         || !column
         || bead.columnId !== column.id

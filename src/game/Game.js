@@ -157,6 +157,10 @@ export class Game {
       selectedColumn: this.snapshot.selectedColumn,
       target: this.snapshot.target,
       total: this.snapshot.total,
+      isComplete: this.snapshot.isComplete,
+      columnTargets: this.snapshot.columnTargets,
+      columnSums: this.snapshot.columnSums,
+      columnValidation: this.snapshot.columnValidation,
       assembly: this.snapshot.assembly,
       selectedBeadId: this.selectedBeadId,
     });

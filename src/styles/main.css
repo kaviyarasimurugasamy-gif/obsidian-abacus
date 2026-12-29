@@ -1263,11 +1263,26 @@ input:focus-visible {
   background: rgba(120, 229, 238, 0.065);
 }
 
+.rod-button.is-selected {
+  box-shadow: inset 0 0 0 1px rgba(120, 229, 238, 0.22);
+}
+
+.rod-button.is-correct {
+  border-color: rgba(120, 229, 238, 0.72);
+  background: linear-gradient(180deg, rgba(120, 229, 238, 0.12), rgba(12, 14, 17, 0.58));
+}
+
+.rod-button.is-incorrect {
+  border-color: rgba(255, 112, 74, 0.64);
+  background: linear-gradient(180deg, rgba(255, 112, 74, 0.1), rgba(12, 14, 17, 0.58));
+}
+
 .rod-button:active {
   transform: translateY(0) scale(0.97);
 }
 
 .rod-label,
+.rod-target,
 .rod-count {
   font-family: var(--mono);
   font-size: 7px;
@@ -1280,6 +1295,18 @@ input:focus-visible {
 
 .rod-count {
   color: #a9afb2;
+}
+
+.rod-target {
+  color: var(--amber);
+}
+
+.rod-button.is-correct .rod-target {
+  color: var(--cyan);
+}
+
+.rod-button.is-incorrect .rod-target {
+  color: #ff986c;
 }
 
 .rod-beads {
@@ -1729,6 +1756,7 @@ html.reduce-motion *::after {
   }
 
   .rod-label,
+  .rod-target,
   .rod-count {
     font-size: 6px;
   }
