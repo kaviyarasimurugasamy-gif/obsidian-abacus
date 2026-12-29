@@ -24,9 +24,9 @@ src/
     GameState.js          Central level, board, and progress state
     InputManager.js       Keyboard and pointer input routing
     collision.js          Reusable point, rectangle, and circle tests
-    CanvasRenderer.js     Cached background and abacus drawing
+    CanvasRenderer.js     Cached quarry backdrop and abacus drawing
     AudioController.js    Adjustable synthesized game tones
-    MenuScene.js          Quarry atmosphere, explorer input, ember particles
+    MenuScene.js          Parallax quarry, fog, ash, and explorer input
     Explorer.js           Animated explorer movement, facing, and rock collisions
     constants.js          Shared canvas dimensions and game palette
   styles/
@@ -48,6 +48,8 @@ In a trial, each of the seven rods holds zero to five crystals. Build the displa
 The reusable game engine uses a fixed 60 Hz simulation step with capped frame deltas, a centralized observable game state, device-pixel-ratio-aware resizing, and shared pointer hit tests. Pointer Events cover mouse, pen, and touch; the canvas also supports arrow-key rod selection and Enter/Space activation. Both playable levels use the same engine and renderer.
 
 The main-menu explorer moves smoothly with the arrow keys or WASD, idles with subtle breathing and lantern animation, and collides with quarry rocks and world boundaries. Smaller screens provide hold-to-move directional controls.
+
+Layered obsidian ridges, lava fissures, crystal outcrops, low fog, and drifting ash shape the quarry. Menu parallax is pointer-responsive; the playfield keeps atmosphere subdued and confines drifting ash and fog to the canvas margins. Static terrain is cached, decorative motion is lightweight, and reduced-motion preferences pause the ambience.
 
 The layout adapts to narrow screens, provides visible keyboard focus, and honors reduced-motion preferences. Keep interactive elements semantic and reuse the shared tokens and component styles when adding screens or gameplay controls.
 

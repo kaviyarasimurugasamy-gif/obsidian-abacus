@@ -7,6 +7,13 @@ import {
   COLUMN_COUNT,
 } from "./constants.js";
 
+const QUARRY_ASH_BANDS = [
+  { x: 0, y: 0, width: 960, height: 58 },
+  { x: 0, y: 482, width: 960, height: 58 },
+  { x: 0, y: 58, width: 112, height: 424 },
+  { x: 848, y: 58, width: 112, height: 424 },
+];
+
 export class CanvasRenderer {
   constructor() {
     this.backgroundCanvas = document.createElement("canvas");
@@ -16,6 +23,21 @@ export class CanvasRenderer {
     if (!backgroundContext) {
       throw new Error("A 2D context could not be created for the cached game background.");
     }
+    this.ashParticles = Array.from({ length: 16 }, () => {
+      const band = QUARRY_ASH_BANDS[Math.floor(Math.random() * QUARRY_ASH_BANDS.length)];
+      return {
+        minX: band.x,
+        minY: band.y,
+        width: band.width,
+        height: band.height,
+        x: band.x + Math.random() * band.width,
+        y: band.y + Math.random() * band.height,
+        radius: 0.45 + Math.random() * 0.8,
+        speed: 2 + Math.random() * 4,
+        drift: 2 + Math.random() * 6,
+        phase: Math.random() * Math.PI * 2,
+      };
+    });
     this.drawBackground(backgroundContext);
   }
 
@@ -25,6 +47,7 @@ export class CanvasRenderer {
     }
     if (options.drawBackground !== false) {
       context.drawImage(this.backgroundCanvas, 0, 0);
+      this.drawAtmosphere(context, elapsedTime);
     }
     this.drawAbacus(context, elapsedTime, counts, options.selectedColumn);
   }
@@ -63,6 +86,196 @@ export class CanvasRenderer {
       context.lineTo(CANVAS_WIDTH, y);
       context.stroke();
     }
+
+    this.drawQuarryEnvironment(context);
+  }
+
+  drawQuarryEnvironment(context) {
+    context.save();
+    const upperRidge = context.createLinearGradient(0, 0, 0, 68);
+    upperRidge.addColorStop(0, "rgba(26, 29, 34, 0.82)");
+    upperRidge.addColorStop(1, "rgba(19, 20, 24, 0.18)");
+    context.fillStyle = upperRidge;
+    context.beginPath();
+    context.moveTo(0, 42);
+    context.lineTo(27, 24);
+    context.lineTo(54, 39);
+    context.lineTo(82, 16);
+    context.lineTo(116, 46);
+    context.lineTo(153, 27);
+    context.lineTo(192, 49);
+    context.lineTo(228, 32);
+    context.lineTo(265, 50);
+    context.lineTo(312, 22);
+    context.lineTo(356, 47);
+    context.lineTo(402, 30);
+    context.lineTo(445, 53);
+    context.lineTo(493, 24);
+    context.lineTo(548, 47);
+    context.lineTo(594, 29);
+    context.lineTo(642, 50);
+    context.lineTo(696, 21);
+    context.lineTo(748, 48);
+    context.lineTo(802, 28);
+    context.lineTo(850, 51);
+    context.lineTo(901, 22);
+    context.lineTo(960, 45);
+    context.lineTo(960, 0);
+    context.lineTo(0, 0);
+    context.closePath();
+    context.fill();
+
+    const lowerShelf = context.createLinearGradient(0, 480, 0, CANVAS_HEIGHT);
+    lowerShelf.addColorStop(0, "#111316");
+    lowerShelf.addColorStop(0.55, "#0b0d10");
+    lowerShelf.addColorStop(1, "#08090c");
+    context.fillStyle = lowerShelf;
+    context.beginPath();
+    context.moveTo(0, 516);
+    context.lineTo(24, 503);
+    context.lineTo(52, 512);
+    context.lineTo(83, 488);
+    context.lineTo(112, 502);
+    context.lineTo(144, 494);
+    context.lineTo(176, 511);
+    context.lineTo(212, 500);
+    context.lineTo(248, 520);
+    context.lineTo(291, 504);
+    context.lineTo(334, 518);
+    context.lineTo(381, 497);
+    context.lineTo(430, 519);
+    context.lineTo(479, 501);
+    context.lineTo(528, 518);
+    context.lineTo(581, 496);
+    context.lineTo(633, 514);
+    context.lineTo(684, 503);
+    context.lineTo(734, 521);
+    context.lineTo(786, 497);
+    context.lineTo(837, 516);
+    context.lineTo(884, 499);
+    context.lineTo(930, 515);
+    context.lineTo(960, 501);
+    context.lineTo(960, CANVAS_HEIGHT);
+    context.lineTo(0, CANVAS_HEIGHT);
+    context.closePath();
+    context.fill();
+
+    this.drawLavaFissure(context, [
+      [18, 531], [36, 525], [47, 530], [59, 518], [78, 522], [102, 505],
+    ]);
+    this.drawLavaFissure(context, [
+      [858, 524], [875, 516], [888, 521], [901, 508], [919, 512], [941, 499],
+    ]);
+    this.drawCrystalCluster(context, 34, 526, 0.75);
+    this.drawCrystalCluster(context, 894, 526, 0.68);
+    context.restore();
+  }
+
+  drawLavaFissure(context, points) {
+    context.save();
+    context.strokeStyle = "rgba(255, 104, 49, 0.48)";
+    context.shadowColor = "#ff5935";
+    context.shadowBlur = 7;
+    context.lineWidth = 1.2;
+    context.lineJoin = "round";
+    context.beginPath();
+    points.forEach(([x, y], index) => {
+      if (index === 0) {
+        context.moveTo(x, y);
+      } else {
+        context.lineTo(x, y);
+      }
+    });
+    context.stroke();
+    context.restore();
+  }
+
+  drawCrystalCluster(context, x, baseline, scale) {
+    context.save();
+    context.globalAlpha = 0.45;
+    context.shadowColor = COLORS.crystal;
+    context.shadowBlur = 11;
+    for (const crystal of [
+      { offset: 0, width: 8, height: 25 },
+      { offset: 7, width: 7, height: 17 },
+      { offset: -7, width: 6, height: 14 },
+    ]) {
+      const left = x + crystal.offset * scale;
+      const width = crystal.width * scale;
+      const height = crystal.height * scale;
+      const glass = context.createLinearGradient(left, baseline - height, left + width, baseline);
+      glass.addColorStop(0, "#b8fbf2");
+      glass.addColorStop(0.3, COLORS.crystal);
+      glass.addColorStop(1, "#244e55");
+      context.fillStyle = glass;
+      context.beginPath();
+      context.moveTo(left + width / 2, baseline - height);
+      context.lineTo(left + width, baseline - height * 0.62);
+      context.lineTo(left + width * 0.72, baseline);
+      context.lineTo(left + width * 0.18, baseline);
+      context.lineTo(left, baseline - height * 0.62);
+      context.closePath();
+      context.fill();
+    }
+    context.restore();
+  }
+
+  drawAtmosphere(context, elapsedTime) {
+    const drift = Math.sin(elapsedTime * 0.00012) * 18;
+    context.save();
+    context.globalAlpha = 0.28;
+
+    const lowFog = context.createRadialGradient(477 + drift, 510, 5, 477 + drift, 510, 270);
+    lowFog.addColorStop(0, "rgba(142, 71, 54, 0.23)");
+    lowFog.addColorStop(0.55, "rgba(89, 87, 100, 0.1)");
+    lowFog.addColorStop(1, "rgba(20, 25, 30, 0)");
+    context.fillStyle = lowFog;
+    context.fillRect(0, 474, CANVAS_WIDTH, CANVAS_HEIGHT - 474);
+
+    const sideFog = context.createRadialGradient(55, 277 - drift * 0.35, 3, 55, 277 - drift * 0.35, 115);
+    sideFog.addColorStop(0, "rgba(104, 130, 137, 0.13)");
+    sideFog.addColorStop(1, "rgba(18, 22, 27, 0)");
+    context.fillStyle = sideFog;
+    context.fillRect(0, 66, 118, 408);
+    const rightFog = context.createRadialGradient(
+      CANVAS_WIDTH - 55,
+      277 - drift * 0.35,
+      3,
+      CANVAS_WIDTH - 55,
+      277 - drift * 0.35,
+      115,
+    );
+    rightFog.addColorStop(0, "rgba(104, 130, 137, 0.13)");
+    rightFog.addColorStop(1, "rgba(18, 22, 27, 0)");
+    context.fillStyle = rightFog;
+    context.fillRect(CANVAS_WIDTH - 118, 66, 118, 408);
+
+    context.globalAlpha = 1;
+    context.fillStyle = "#d6c9b8";
+    for (const ash of this.ashParticles) {
+      const horizontal = (
+        ash.x - ash.minX
+        + ash.width
+        + Math.sin(elapsedTime * 0.00015 + ash.phase) * ash.drift
+      ) % ash.width;
+      const vertical = (
+        (ash.y - ash.minY - elapsedTime * 0.001 * ash.speed) % ash.height
+        + ash.height
+      ) % ash.height;
+      context.globalAlpha = 0.08 + (Math.sin(elapsedTime * 0.001 + ash.phase) + 1) * 0.025;
+      context.beginPath();
+      context.ellipse(
+        ash.minX + horizontal,
+        ash.minY + vertical,
+        ash.radius * 1.5,
+        ash.radius * 0.65,
+        -0.3,
+        0,
+        Math.PI * 2,
+      );
+      context.fill();
+    }
+    context.restore();
   }
 
   drawAbacus(context, elapsedTime, counts, selectedColumn) {

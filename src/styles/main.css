@@ -1793,6 +1793,12 @@ html.reduce-motion *::after {
 .menu-screen {
   position: relative;
   isolation: isolate;
+  --quarry-far-x: 0px;
+  --quarry-far-y: 0px;
+  --quarry-glass-x: 0px;
+  --quarry-glass-y: 0px;
+  --quarry-near-x: 0px;
+  --quarry-near-y: 0px;
   min-height: min(760px, max(590px, calc(100vh - 200px)));
   overflow: hidden;
   border: 1px solid rgba(226, 222, 214, 0.1);
@@ -1815,9 +1821,9 @@ html.reduce-motion *::after {
 .quarry-landscape {
   overflow: hidden;
   background:
-    radial-gradient(ellipse at 72% 45%, rgba(247, 104, 49, 0.17), transparent 29%),
-    radial-gradient(ellipse at 50% 62%, rgba(220, 91, 40, 0.13), transparent 46%),
-    linear-gradient(180deg, rgba(10, 12, 16, 0.06) 0%, rgba(15, 13, 14, 0.2) 42%, rgba(10, 9, 10, 0.1) 100%);
+    radial-gradient(ellipse at 72% 45%, rgba(247, 104, 49, 0.2), transparent 29%),
+    radial-gradient(ellipse at 50% 62%, rgba(220, 91, 40, 0.16), transparent 46%),
+    linear-gradient(180deg, #121418 0%, #171317 39%, #251611 76%, #100e10 100%);
 }
 
 .quarry-landscape::before,
@@ -1849,9 +1855,34 @@ html.reduce-motion *::after {
   width: 70%;
   height: 45%;
   border-radius: 50%;
-  background: rgba(214, 99, 60, 0.13);
-  filter: blur(72px);
-  animation: quarry-breath 8s ease-in-out infinite alternate;
+  background: rgba(214, 99, 60, 0.11);
+  filter: blur(64px);
+  animation: quarry-breath 19s ease-in-out infinite alternate;
+}
+
+.quarry-fog {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+  will-change: transform;
+}
+
+.quarry-fog--far {
+  top: 31%;
+  right: -9%;
+  width: 61%;
+  height: 23%;
+  background: radial-gradient(ellipse, rgba(105, 156, 162, 0.14), rgba(75, 110, 117, 0.045) 42%, transparent 72%);
+  animation: fog-drift 29s ease-in-out infinite alternate;
+}
+
+.quarry-fog--low {
+  bottom: 8%;
+  left: -12%;
+  width: 118%;
+  height: 19%;
+  background: radial-gradient(ellipse, rgba(166, 87, 67, 0.16), rgba(104, 89, 92, 0.07) 39%, transparent 72%);
+  animation: fog-drift 35s ease-in-out infinite alternate-reverse;
 }
 
 .quarry-horizon {
@@ -1881,6 +1912,24 @@ html.reduce-motion *::after {
     linear-gradient(180deg, #292427 0%, #1b181b 55%, #181416 100%);
   clip-path: polygon(0 42%, 7% 31%, 12% 35%, 20% 14%, 25% 24%, 32% 21%, 39% 37%, 45% 28%, 51% 42%, 58% 17%, 63% 25%, 70% 8%, 77% 21%, 83% 18%, 89% 31%, 94% 24%, 100% 34%, 100% 100%, 0 100%);
   opacity: 0.7;
+  translate: var(--quarry-far-x) var(--quarry-far-y);
+  animation: ridge-drift-far 46s ease-in-out infinite alternate;
+  transition: translate 650ms ease-out;
+  will-change: transform;
+}
+
+.quarry-ridge--glass {
+  height: 57%;
+  background:
+    linear-gradient(152deg, transparent 0 43%, rgba(111, 150, 153, 0.1) 43.3% 43.7%, transparent 44%),
+    linear-gradient(18deg, transparent 0 61%, rgba(210, 117, 72, 0.11) 61.3% 61.8%, transparent 62.2%),
+    linear-gradient(180deg, #252529 0%, #19181c 55%, #151315 100%);
+  clip-path: polygon(0 37%, 8% 28%, 15% 34%, 23% 10%, 29% 27%, 37% 19%, 44% 38%, 52% 22%, 58% 40%, 66% 13%, 72% 25%, 79% 17%, 87% 35%, 94% 18%, 100% 31%, 100% 100%, 0 100%);
+  opacity: 0.64;
+  translate: var(--quarry-glass-x) var(--quarry-glass-y);
+  animation: ridge-drift-glass 37s ease-in-out infinite alternate;
+  transition: translate 650ms ease-out;
+  will-change: transform;
 }
 
 .quarry-ridge--near {
@@ -1891,6 +1940,81 @@ html.reduce-motion *::after {
     linear-gradient(180deg, #211719 0%, #171215 60%, #100e11 100%);
   clip-path: polygon(0 26%, 9% 36%, 17% 12%, 23% 23%, 31% 19%, 38% 42%, 45% 33%, 51% 50%, 58% 39%, 64% 19%, 71% 28%, 78% 12%, 86% 32%, 93% 22%, 100% 37%, 100% 100%, 0 100%);
   opacity: 0.91;
+  translate: var(--quarry-near-x) var(--quarry-near-y);
+  animation: ridge-drift-near 31s ease-in-out infinite alternate;
+  transition: translate 650ms ease-out;
+  will-change: transform;
+}
+
+.quarry-crystals {
+  position: absolute;
+  z-index: 1;
+  bottom: 10%;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  opacity: 0.54;
+  filter: drop-shadow(0 0 10px rgba(120, 220, 231, 0.22));
+  animation: crystal-glimmer 5.8s ease-in-out infinite alternate;
+}
+
+.quarry-crystals--left {
+  left: 61%;
+}
+
+.quarry-crystals--right {
+  right: 7%;
+  bottom: 14%;
+  transform: scale(0.74);
+  transform-origin: bottom right;
+  animation-delay: -2.7s;
+}
+
+.quarry-crystals i {
+  display: block;
+  width: 13px;
+  height: 37px;
+  border: 1px solid rgba(157, 241, 238, 0.26);
+  background: linear-gradient(115deg, rgba(213, 255, 247, 0.52), rgba(72, 179, 187, 0.32) 39%, rgba(24, 50, 56, 0.8) 74%);
+  clip-path: polygon(48% 0, 100% 28%, 81% 100%, 15% 100%, 0 32%);
+}
+
+.quarry-crystals i:nth-child(2) {
+  width: 10px;
+  height: 25px;
+  opacity: 0.8;
+}
+
+.quarry-crystals i:nth-child(3) {
+  width: 8px;
+  height: 19px;
+  opacity: 0.66;
+}
+
+.lava-fissure {
+  position: absolute;
+  z-index: 1;
+  bottom: 11%;
+  width: 22%;
+  height: 16px;
+  opacity: 0.45;
+  background: linear-gradient(90deg, transparent, rgba(255, 83, 39, 0.13) 20%, rgba(255, 127, 55, 0.76) 49%, rgba(255, 82, 39, 0.14) 76%, transparent);
+  clip-path: polygon(0 62%, 17% 48%, 29% 64%, 42% 31%, 55% 55%, 71% 34%, 83% 48%, 100% 24%, 100% 47%, 83% 75%, 68% 61%, 54% 83%, 41% 58%, 28% 87%, 16% 71%, 0 86%);
+  filter: drop-shadow(0 0 5px rgba(255, 86, 42, 0.48));
+  animation: fissure-pulse 6.5s ease-in-out infinite alternate;
+}
+
+.lava-fissure--left {
+  left: 25%;
+  transform: rotate(-12deg);
+}
+
+.lava-fissure--right {
+  right: 18%;
+  bottom: 17%;
+  width: 17%;
+  transform: rotate(9deg);
+  animation-delay: -3.1s;
 }
 
 .lava-vein {
@@ -1915,6 +2039,36 @@ html.reduce-motion *::after {
   right: 13%;
   height: 33%;
   transform: rotate(-31deg);
+}
+
+@keyframes fog-drift {
+  from { transform: translate3d(-2%, 0, 0) scale(0.96); opacity: 0.55; }
+  to { transform: translate3d(3%, -3%, 0) scale(1.04); opacity: 0.82; }
+}
+
+@keyframes ridge-drift-far {
+  from { transform: translate3d(-0.45%, 0, 0); }
+  to { transform: translate3d(0.65%, -0.5%, 0); }
+}
+
+@keyframes ridge-drift-glass {
+  from { transform: translate3d(0.3%, 0, 0); }
+  to { transform: translate3d(-0.65%, -0.3%, 0); }
+}
+
+@keyframes ridge-drift-near {
+  from { transform: translate3d(0.35%, 0, 0); }
+  to { transform: translate3d(-0.55%, 0.2%, 0); }
+}
+
+@keyframes crystal-glimmer {
+  from { opacity: 0.4; }
+  to { opacity: 0.64; }
+}
+
+@keyframes fissure-pulse {
+  from { opacity: 0.34; }
+  to { opacity: 0.54; }
 }
 
 .menu-canvas {
@@ -2364,8 +2518,25 @@ html.reduce-motion *::after {
     height: 52%;
   }
 
+  .quarry-ridge--glass {
+    height: 46%;
+    opacity: 0.47;
+  }
+
   .quarry-ridge--near {
     height: 37%;
+  }
+
+  .quarry-crystals {
+    opacity: 0.38;
+  }
+
+  .lava-fissure {
+    opacity: 0.3;
+  }
+
+  .quarry-fog {
+    opacity: 0.66;
   }
 }
 

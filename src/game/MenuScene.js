@@ -3,7 +3,14 @@ import { CanvasRenderer } from "./CanvasRenderer.js";
 import { EXPLORER_OBSTACLES, Explorer } from "./Explorer.js";
 
 const MENU_BEADS = [4, 2, 5, 3, 4, 2, 5];
-const PARTICLE_COUNT = 58;
+const PARTICLE_COUNT = 42;
+const ASH_COUNT = 22;
+const ASH_BANDS = [
+  { x: 0, y: 0, width: CANVAS_WIDTH, height: 58 },
+  { x: 0, y: CANVAS_HEIGHT - 58, width: CANVAS_WIDTH, height: 58 },
+  { x: 0, y: 58, width: 112, height: CANVAS_HEIGHT - 116 },
+  { x: CANVAS_WIDTH - 112, y: 58, width: 112, height: CANVAS_HEIGHT - 116 },
+];
 const KEY_DIRECTIONS = {
   arrowup: "up",
   w: "up",
@@ -14,6 +21,7 @@ const KEY_DIRECTIONS = {
   arrowright: "right",
   d: "right",
 };
+
 export class MenuScene {
   constructor(canvas) {
     this.canvas = canvas;
@@ -24,6 +32,10 @@ export class MenuScene {
 
     this.renderer = new CanvasRenderer();
     this.explorer = new Explorer();
+    this.menuScreen = canvas.closest(".menu-screen");
+    if (!this.menuScreen) {
+      throw new Error('The menu canvas must be inside a ".menu-screen" element.');
+    }
     this.pressedKeys = new Set();
     this.pointerDirections = new Map();
     this.tapDirections = new Map();
@@ -41,6 +53,21 @@ export class MenuScene {
       phase: Math.random() * Math.PI * 2,
       color: index % 6 === 0 ? "#78e5ee" : index % 3 === 0 ? "#ff663b" : "#f3bd69",
     }));
+    this.ashParticles = Array.from({ length: ASH_COUNT }, () => {
+      const band = ASH_BANDS[Math.floor(Math.random() * ASH_BANDS.length)];
+      return {
+        minX: band.x,
+        minY: band.y,
+        width: band.width,
+        height: band.height,
+        x: band.x + Math.random() * band.width,
+        y: band.y + Math.random() * band.height,
+        radius: 0.45 + Math.random() * 0.85,
+        speed: 2 + Math.random() * 5,
+        drift: 2 + Math.random() * 8,
+        phase: Math.random() * Math.PI * 2,
+      };
+    });
     this.frameId = null;
     this.startedAt = performance.now();
     this.lastFrameTime = this.startedAt;
@@ -52,15 +79,24 @@ export class MenuScene {
     this.handlePointerDown = (event) => this.onDirectionPointerDown(event);
     this.handlePointerEnd = (event) => this.onDirectionPointerEnd(event);
     this.handleDirectionClick = (event) => this.onDirectionClick(event);
+    this.handleParallaxMove = (event) => this.onParallaxMove(event);
+    this.handleParallaxLeave = () => this.resetParallax();
     window.addEventListener("keydown", this.handleKeyDown);
     window.addEventListener("keyup", this.handleKeyUp);
     window.addEventListener("blur", this.handleWindowBlur);
     this.directionControls.addEventListener("pointerdown", this.handlePointerDown);
     this.directionControls.addEventListener("click", this.handleDirectionClick);
+    this.menuScreen.addEventListener("pointermove", this.handleParallaxMove);
+    this.menuScreen.addEventListener("pointerleave", this.handleParallaxLeave);
     window.addEventListener("pointerup", this.handlePointerEnd);
     window.addEventListener("pointercancel", this.handlePointerEnd);
     this.motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
-    this.handleMotionPreferenceChange = () => this.updateLoopState();
+    this.handleMotionPreferenceChange = () => {
+      if (!this.isAmbientMotionEnabled()) {
+        this.resetParallax();
+      }
+      this.updateLoopState();
+    };
     this.motionPreference.addEventListener("change", this.handleMotionPreferenceChange);
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas);
@@ -80,6 +116,7 @@ export class MenuScene {
   pause() {
     this.active = false;
     this.clearInput();
+    this.resetParallax();
     if (this.frameId !== null) {
       cancelAnimationFrame(this.frameId);
       this.frameId = null;
@@ -95,12 +132,17 @@ export class MenuScene {
     this.directionControls.removeEventListener("click", this.handleDirectionClick);
     window.removeEventListener("pointerup", this.handlePointerEnd);
     window.removeEventListener("pointercancel", this.handlePointerEnd);
+    this.menuScreen.removeEventListener("pointermove", this.handleParallaxMove);
+    this.menuScreen.removeEventListener("pointerleave", this.handleParallaxLeave);
     this.resizeObserver.disconnect();
     this.motionPreference.removeEventListener("change", this.handleMotionPreferenceChange);
   }
 
   setAnimationEnabled(enabled) {
     this.animationEnabled = enabled;
+    if (!enabled) {
+      this.resetParallax();
+    }
     this.updateLoopState();
   }
 
@@ -165,9 +207,38 @@ export class MenuScene {
       clear: false,
       drawBackground: false,
     });
+    this.drawAsh(elapsedTime);
     this.drawQuarryRocks();
     this.explorer.render(this.context, elapsedTime / 1000, this.isAmbientMotionEnabled());
     this.drawForegroundSparks(elapsedTime);
+  }
+
+  drawAsh(elapsedTime) {
+    this.context.save();
+    this.context.fillStyle = "#d6c9b8";
+    for (const ash of this.ashParticles) {
+      const horizontal = (
+        (ash.x - ash.minX + Math.sin(elapsedTime * 0.00017 + ash.phase) * ash.drift) % ash.width
+        + ash.width
+      ) % ash.width;
+      const vertical = (
+        (ash.y - ash.minY - elapsedTime * 0.001 * ash.speed) % ash.height
+        + ash.height
+      ) % ash.height;
+      this.context.globalAlpha = 0.08 + (Math.sin(elapsedTime * 0.001 + ash.phase) + 1) * 0.035;
+      this.context.beginPath();
+      this.context.ellipse(
+        ash.minX + horizontal,
+        ash.minY + vertical,
+        ash.radius * 1.6,
+        ash.radius * 0.65,
+        -0.35,
+        0,
+        Math.PI * 2,
+      );
+      this.context.fill();
+    }
+    this.context.restore();
   }
 
   shouldRunLoop() {
@@ -176,6 +247,26 @@ export class MenuScene {
 
   isAmbientMotionEnabled() {
     return this.animationEnabled && !this.motionPreference.matches;
+  }
+
+  onParallaxMove(event) {
+    if (!this.active || event.pointerType !== "mouse" || !this.isAmbientMotionEnabled()) {
+      return;
+    }
+    const bounds = this.menuScreen.getBoundingClientRect();
+    const horizontal = (event.clientX - bounds.left) / bounds.width - 0.5;
+    const vertical = (event.clientY - bounds.top) / bounds.height - 0.5;
+    for (const [layer, depth] of [["far", 5], ["glass", 10], ["near", 16]]) {
+      this.menuScreen.style.setProperty(`--quarry-${layer}-x`, `${-horizontal * depth}px`);
+      this.menuScreen.style.setProperty(`--quarry-${layer}-y`, `${-vertical * depth * 0.45}px`);
+    }
+  }
+
+  resetParallax() {
+    for (const layer of ["far", "glass", "near"]) {
+      this.menuScreen.style.setProperty(`--quarry-${layer}-x`, "0px");
+      this.menuScreen.style.setProperty(`--quarry-${layer}-y`, "0px");
+    }
   }
 
   onKeyDown(event) {
