@@ -78,6 +78,8 @@ const menuCanvas = document.querySelector("#menu-canvas");
 const rodControls = document.querySelector("#rod-controls");
 const currentValue = document.querySelector("#current-value");
 const targetValue = document.querySelector("#target-value");
+const challengeTargetLabel = document.querySelector("#challenge-target-label");
+const challengeCurrentLabel = document.querySelector("#challenge-current-label");
 const gameFeedback = document.querySelector("#game-feedback");
 const settingsStatus = document.querySelector("#settings-status");
 const levelOneLabel = document.querySelector("#level-one-label");
@@ -98,6 +100,11 @@ const depthsCrossingElements = [];
 const depthsCanvas = document.querySelector("#depths-canvas");
 const depthsDirectionControls = document.querySelector("#depths-direction-controls");
 const depthsCurrentSite = document.querySelector("#depths-current-site");
+const depthsNextSite = document.querySelector("#depths-next-site");
+const depthsNodeProgress = document.querySelector("#depths-node-progress");
+const depthsNodeProgressFill = document.querySelector("#depths-node-progress-fill");
+const depthsNodeProgressLabel = document.querySelector("#depths-node-progress-label");
+const depthsNodeStatus = document.querySelector("#depths-node-status");
 const depthsShadow = document.querySelector("#depths-shadow");
 const depthsShadowStatus = document.querySelector("#depths-shadow-status");
 const depthsShadowTrack = document.querySelector("#depths-shadow-track");
@@ -114,6 +121,7 @@ const gameHud = {
   balanced: document.querySelector("#hud-balanced-count"),
   progress: document.querySelector("#hud-progress"),
   progressFill: document.querySelector("#hud-progress-fill"),
+  progressLabel: document.querySelector("#hud-progress-label"),
   pause: document.querySelector("#pause-game"),
   restart: document.querySelector("#restart-game"),
   sound: document.querySelector("#hud-sound"),
@@ -150,7 +158,6 @@ const gameState = new GameState({ levels: LEVELS, progress: savedProgress });
 const menuScene = new MenuScene(menuCanvas);
 let activeScreen = screens.get("home");
 let activeGuideKey = null;
-let currentDepthStationIndex = 0;
 let depthsScene = null;
 
 function saveStoredValue(key, value, statusElement) {
@@ -225,24 +232,39 @@ function updateRodControls(board) {
     const sum = board.columnSums[column];
     const target = board.columnTargets[column];
     const validation = board.columnValidation[column];
-    const action = count === BEADS_PER_COLUMN ? "Activate to clear this rod." : "Activate to add a bead.";
-    const validationText = validation === "pending"
-      ? "not checked"
-      : validation;
+    const nodeLocked = board.level === 2
+      && (!board.canWorkCurrentNode || board.lockedColumns.includes(column));
+    const action = nodeLocked
+      ? board.canWorkCurrentNode
+        ? "This rod is locked until its node is activated."
+        : `Travel to ${board.nodeName} to work on the next node.`
+      : count === BEADS_PER_COLUMN
+        ? "Activate to clear this rod."
+        : "Activate to add a bead.";
+    const validationText = ({
+      pending: "not checked",
+      locked: "awaiting activation",
+      secured: "sealed",
+    })[validation] ?? validation;
     button.setAttribute(
       "aria-label",
       `Rod ${column + 1}: ${count} of ${BEADS_PER_COLUMN} beads, sum ${sum}, target ${target}, ${validationText}. ${action}`,
     );
     button.classList.toggle("is-selected", column === board.selectedColumn);
     button.classList.toggle("is-pending", validation === "pending");
-    button.classList.toggle("is-correct", validation === "correct");
+    button.classList.toggle("is-correct", validation === "correct" || validation === "secured");
     button.classList.toggle("is-incorrect", validation === "incorrect");
+    button.classList.toggle("is-locked", nodeLocked);
     button.classList.toggle("is-guided", board.isGuided && board.activeColumns.includes(column));
-    button.disabled = controlsLocked;
+    button.classList.toggle(
+      "is-node-active",
+      board.level === 2 && board.canWorkCurrentNode && board.activeColumns.includes(column),
+    );
+    button.disabled = controlsLocked || nodeLocked;
     button.querySelector(".rod-count").textContent = `${count} / ${BEADS_PER_COLUMN}`;
-    const indicator = validation === "correct"
+    const indicator = validation === "correct" || validation === "secured"
       ? "✓"
-      : validation === "incorrect" ? "×" : "Σ";
+      : validation === "incorrect" ? "×" : validation === "locked" ? "·" : "Σ";
     button.querySelector(".rod-target").textContent = `${indicator} ${sum} / ${target}`;
     const columnBeads = board.assembly.beads.filter((bead) => bead.columnIndex === column);
     button.querySelectorAll(".rod-bead").forEach((bead, index) => {
@@ -334,33 +356,69 @@ function updateDepthsRoute(board) {
   }
 
   const stations = LEVELS[2].stations;
-  if (!Number.isInteger(currentDepthStationIndex) || currentDepthStationIndex >= stations.length) {
-    throw new RangeError(`Shattered Depths outpost ${currentDepthStationIndex} is not configured.`);
+  if (
+    !Number.isInteger(board.playerStationIndex)
+    || board.playerStationIndex < 0
+    || board.playerStationIndex >= stations.length
+    || !Number.isInteger(board.activeNodeIndex)
+    || board.activeNodeIndex < 0
+    || board.activeNodeIndex >= stations.length
+  ) {
+    throw new RangeError("Shattered Depths station or activation order is not configured.");
   }
 
   for (let index = 0; index < stations.length; index += 1) {
     const station = stations[index];
     const { card, progress } = depthsStationElements[index];
+    const nodeTotal = station.columns.reduce((sum, column) => sum + board.columnSums[column], 0);
     const balancedRods = station.columns.filter(
       (column) => board.columnSums[column] === board.columnTargets[column],
     ).length;
-    const secured = balancedRods === station.columns.length;
-    const isActive = index === currentDepthStationIndex;
-    card.dataset.state = secured ? "secured" : isActive ? "active" : "waiting";
+    const secured = index < board.completedNodeCount;
+    const isRequired = index === board.activeNodeIndex && !secured;
+    const isAtNode = index === board.playerStationIndex;
+    const isActive = isRequired && isAtNode;
+    card.dataset.state = secured
+      ? "secured"
+      : isActive
+        ? "active"
+        : isRequired
+          ? "objective"
+          : isAtNode
+            ? "current"
+            : "waiting";
     card.setAttribute(
       "aria-label",
-      `${station.name}, ${secured ? "secured" : isActive ? "active outpost" : "ahead on the route"}, ${balancedRods} of ${station.columns.length} rods aligned`,
+      `Node ${station.activationOrder}, ${station.name}, target sum ${station.target}, ${card.dataset.state}, ${balancedRods} of ${station.columns.length} rods balanced`,
     );
-    if (isActive) {
+    if (isAtNode) {
       card.setAttribute("aria-current", "location");
     } else {
       card.removeAttribute("aria-current");
     }
-    progress.textContent = `${balancedRods} / ${station.columns.length} RODS`;
+    progress.textContent = `${balancedRods}/${station.columns.length} RODS · Σ ${nodeTotal}/${station.target}`;
   }
 
-  const activeStation = stations[currentDepthStationIndex];
+  const activeStation = stations[board.playerStationIndex];
+  const requiredStation = stations[board.activeNodeIndex];
   depthsCurrentSite.textContent = activeStation.name.toUpperCase();
+  depthsNextSite.textContent = board.completedNodeCount === stations.length
+    ? "ALL NODES SEALED"
+    : requiredStation.name.toUpperCase();
+  depthsNodeProgressLabel.textContent = `${board.completedNodeCount} / ${stations.length} NODES SEALED`;
+  depthsNodeProgressFill.style.width = `${board.nodeProgressPercent}%`;
+  depthsNodeProgress.setAttribute("aria-valuenow", String(board.completedNodeCount));
+  depthsNodeProgress.setAttribute(
+    "aria-valuetext",
+    `${board.completedNodeCount} of ${stations.length} outposts sealed in activation order`,
+  );
+  depthsNodeStatus.textContent = board.status === "complete"
+    ? "All three nodes are sealed. The Blackglass Vault is open."
+    : !board.canWorkCurrentNode
+      ? `Node ${requiredStation.activationOrder}: reach ${requiredStation.name} to activate its target sum of ${requiredStation.target}. Nodes must be sealed in order.`
+      : board.isComplete
+        ? `Node ${requiredStation.activationOrder} is balanced. Check the sum to seal it and unlock the next node.`
+        : `Node ${requiredStation.activationOrder}: balance every rod in ${requiredStation.name} to reach ${requiredStation.target}.`;
   depthsRoute.classList.toggle("is-secured", board.status === "complete");
 }
 
@@ -458,11 +516,12 @@ function updateGameHud(board) {
   );
   gameHud.timerCard.classList.toggle("is-expired", timeExpired);
   gameHud.balanced.textContent = `${board.balancedColumns} / ${board.progressColumnCount}`;
+  gameHud.progressLabel.textContent = board.level === 2 ? "ACTIVE NODE RODS" : "BALANCED COLUMNS";
   gameHud.progress.setAttribute("aria-valuemax", String(board.progressColumnCount));
   gameHud.progress.setAttribute("aria-valuenow", String(board.balancedColumns));
   gameHud.progress.setAttribute(
     "aria-valuetext",
-    `${board.balancedColumns} of ${board.progressColumnCount} ${board.isGuided ? "guided columns" : "columns"} balanced`,
+    `${board.balancedColumns} of ${board.progressColumnCount} ${board.level === 2 ? "rods in the active node" : board.isGuided ? "guided columns" : "columns"} balanced`,
   );
   gameHud.progressFill.style.width = `${board.progressPercent}%`;
   gameHud.pause.textContent = paused ? "Resume" : "Pause";
@@ -558,30 +617,39 @@ function updateGameHud(board) {
       }
     }
   }
-  canvas.inert = controlsLocked;
-  canvas.setAttribute("aria-disabled", String(controlsLocked));
-  resetBoardButton.disabled = controlsLocked;
+  const abacusLocked = controlsLocked || (board.level === 2 && !board.canWorkCurrentNode);
+  canvas.inert = abacusLocked;
+  canvas.setAttribute("aria-disabled", String(abacusLocked));
+  resetBoardButton.disabled = abacusLocked;
   checkAnswerButton.disabled = controlsLocked;
   updateRodControls(board);
 }
 
 function updatePuzzlePresentation(board) {
   targetValue.textContent = String(board.target).padStart(2, "0");
+  challengeTargetLabel.textContent = board.level === 2 ? "NODE TARGET SUM" : "THE REQUIRED SUM";
+  challengeCurrentLabel.textContent = board.level === 2 ? "NODE SUBTOTAL" : "YOUR COUNT";
   playTitle.firstChild.textContent = board.level === 2 ? "Enter the " : "Shape the ";
   playTitle.querySelector("span").textContent = board.level === 2 ? "depths." : "sum.";
   document.querySelector("#level-eyebrow").textContent = board.isGuided
     ? `LEVEL 01 / THE FORGOTTEN QUARRY · STEP ${board.stageIndex + 1} OF ${board.stageCount}`
     : `LEVEL 0${board.level} / ${board.levelName.toUpperCase()}`;
   document.querySelector("#challenge-level-name").textContent = (
-    board.isGuided ? board.stageTitle : board.levelName
+    board.isGuided ? board.stageTitle : board.level === 2 ? board.nodeName : board.levelName
   ).toUpperCase();
   document.querySelector("#challenge-level-roman").textContent = board.isGuided
     ? `${board.stageIndex + 1} / ${board.stageCount}`
-    : LEVELS[board.level].roman;
+    : board.level === 2
+      ? `NODE ${board.nodeActivationOrder} / ${board.nodeCount}`
+      : LEVELS[board.level].roman;
   playIntroduction.textContent = board.isGuided
     ? "Follow the quarry field guide. Each completed puzzle unlocks the next lesson."
     : board.level === 2
-      ? "Balance the three outposts while navigating the fractured route. The shadow retraces your recorded path three seconds later; evade its echo."
+      ? board.status === "complete"
+        ? "Every node is balanced in order. The Blackglass Vault is secured."
+        : board.canWorkCurrentNode
+          ? `Activate node ${board.nodeActivationOrder}: balance its rods to the independent target sum ${board.nodeTarget}, then check the node before moving on.`
+          : `Travel to ${board.nodeName} to activate node ${board.nodeActivationOrder}. Sealed nodes cannot be changed; keep clear of warning cracks and the delayed shadow.`
       : "Drag individual beads to shape the sum, or choose a crystal from the rod controls below.";
 }
 
@@ -640,6 +708,10 @@ function handleBoardChange(board, reason) {
       gameFeedback.textContent = board.stageIndex === board.stageCount - 1
         ? "All seven rods are balanced. Check the sum to unseal the quarry ledger."
         : `Lesson ${board.stageIndex + 1} is balanced. Check the sum to continue.`;
+    } else if (board.level === 2) {
+      gameFeedback.textContent = board.isComplete
+        ? `${board.nodeName} is balanced. Check this node to seal it in the required order.`
+        : `${board.nodeName}: subtotal ${board.total} / ${board.target}. Balance every rod in this node.`;
     } else {
       gameFeedback.textContent = board.isComplete
         ? "Every column matches its target. Check the sum to seal the trial."
@@ -649,6 +721,18 @@ function handleBoardChange(board, reason) {
   } else if (reason === "stageAdvanced") {
     gameFeedback.textContent = `Lesson ${board.stageIndex} complete. ${board.stageTitle}: ${board.stageInstruction}`;
     audio.playCue(650, 0.15);
+  } else if (reason === "nodeAdvanced") {
+    gameFeedback.textContent = board.status === "complete"
+      ? "Every node is sealed. The Blackglass Vault is secured."
+      : `Node ${board.completedNodeCount} sealed. Travel to ${board.nodeName} to activate the next target.`;
+    audio.playCue(650, 0.18);
+  } else if (reason === "stationChanged") {
+    const station = LEVELS[2].stations[board.playerStationIndex];
+    gameFeedback.textContent = board.canWorkCurrentNode
+      ? `Reached ${station.name}. Balance its rods to ${board.nodeTarget}, then seal this node.`
+      : `Reached ${station.name}, but ${board.nodeName} is the next node in order.`;
+  } else if (reason === "nodeLocationRequired") {
+    gameFeedback.textContent = `Travel to ${board.nodeName} before activating its node target.`;
   } else if (reason === "tutorialHintRequired") {
     lessonHint.hidden = false;
     lessonHintToggle.setAttribute("aria-expanded", "true");
@@ -684,10 +768,9 @@ depthsScene = new DepthsScene(depthsCanvas, depthsDirectionControls, {
   },
   onShadowUpdate: handleDepthShadowUpdate,
   onStationChange: (stationIndex) => {
-    currentDepthStationIndex = stationIndex;
     const board = gameState.getSnapshot();
     if (board.level === 2) {
-      updateDepthsRoute(board);
+      gameState.setPlayerStation(stationIndex);
     }
   },
 });
@@ -799,6 +882,12 @@ function checkAnswer() {
     gameFeedback.textContent = `Lesson ${previousStageIndex + 1} complete. ${board.stageTitle}: ${board.stageInstruction}`;
     return;
   }
+  if (board.level === 2 && !isCorrect && !board.canWorkCurrentNode) {
+    return;
+  }
+  if (board.level === 2 && isCorrect && board.status !== "complete") {
+    return;
+  }
   if (!isCorrect) {
     if (
       board.isComplete
@@ -813,11 +902,15 @@ function checkAnswer() {
     }
     const incorrectColumns = board.columnValidation.filter((status) => status === "incorrect").length;
     const rodMessage = incorrectColumns === 1
-      ? "1 rod still misses its target."
-      : `${incorrectColumns} rods still miss their targets.`;
-    const totalMessage = board.total === board.target
-      ? "The overall sum is right, but"
-      : `Overall sum ${board.total} / ${board.target};`;
+      ? "1 active rod still misses its target."
+      : `${incorrectColumns} active rods still miss their targets.`;
+    const totalMessage = board.level === 2
+      ? board.total === board.target
+        ? `Node subtotal ${board.total} / ${board.target} is right, but`
+        : `Node subtotal ${board.total} / ${board.target};`
+      : board.total === board.target
+        ? "The overall sum is right, but"
+        : `Overall sum ${board.total} / ${board.target};`;
     gameFeedback.textContent = `${totalMessage} ${rodMessage} Adjust the highlighted rods and try again.`;
     audio.playCue(190, 0.16);
     return;
@@ -838,11 +931,11 @@ function checkAnswer() {
       gameFeedback.textContent = "Correct! This victory could not be saved on this device.";
       return;
     }
-    completionMessage = "The Shattered Depths are mastered. Your progress is saved on this device.";
+    completionMessage = `The Shattered Depths are mastered. All three nodes balance to ${board.overallTarget}. Your progress is saved on this device.`;
   } else if (board.level === 1) {
     completionMessage = "The quarry ledger remains open. Level one is ready to replay.";
   } else {
-    completionMessage = `${LEVELS[board.level].name} is complete.`;
+    completionMessage = `${LEVELS[board.level].name} is complete. All node targets balance to ${board.overallTarget}.`;
   }
 
   const scoreRecord = saveBestScore(board);

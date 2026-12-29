@@ -576,9 +576,13 @@ export class CanvasRenderer {
     context.font = "7px monospace";
     for (const column of assembly.columns) {
       const state = validation[column.index];
-      const color = state === "correct"
+      const color = state === "correct" || state === "secured"
         ? COLORS.crystal
-        : state === "incorrect" ? COLORS.bead : "rgba(224, 214, 194, 0.62)";
+        : state === "incorrect"
+          ? COLORS.bead
+          : state === "locked"
+            ? "rgba(224, 214, 194, 0.34)"
+            : "rgba(224, 214, 194, 0.62)";
       context.fillStyle = "rgba(5, 8, 11, 0.78)";
       this.roundRect(context, column.x - columnSpacing * 0.31, 451, columnSpacing * 0.62, 13, 3);
       context.fill();

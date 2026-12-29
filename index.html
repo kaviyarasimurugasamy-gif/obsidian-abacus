@@ -112,7 +112,7 @@
             <div class="level-card-top"><span class="level-sigil level-sigil--cyan">II</span><span class="level-tag level-tag--locked" id="level-two-status">LOCKED</span></div>
             <p class="panel-kicker">THE SECOND COUNT</p>
             <h2>The Shattered Depths</h2>
-            <p>Cross three linked abacus outposts on narrow paths. A mysterious shadow replays your movements three seconds later.</p>
+            <p>Balance three independent node sums in route order. The delayed shadow and shattering crossings make every stop a risk.</p>
             <div class="level-objective"><span>YOUR SUM</span><strong>23</strong></div>
             <p class="level-best-score">PERSONAL BEST <strong id="level-two-best">0000</strong></p>
             <button class="button button-secondary level-button" type="button" data-level-choice="2" id="level-two-button" disabled aria-describedby="level-two-status">Complete level one to unlock</button>
@@ -133,7 +133,8 @@
               <p class="depths-route__eyebrow">THE SHATTERED DEPTHS / ROUTE II</p>
               <h2 id="depths-route-title">Three outposts. One narrow way out.</h2>
             </div>
-            <p class="depths-route__current">ACTIVE OUTPOST <strong id="depths-current-site">RIM ARRAY</strong></p>
+            <p class="depths-route__current">EXPLORER AT <strong id="depths-current-site">RIM ARRAY</strong></p>
+            <p class="depths-route__current">NEXT NODE <strong id="depths-next-site">RIM ARRAY</strong></p>
           </div>
           <div class="depths-map">
             <canvas
@@ -159,6 +160,23 @@
             <p class="depths-hazard-status" id="depths-hazard-status" role="status" aria-live="polite" aria-atomic="true">Both cleavage planes are stable.</p>
           </div>
           <div class="depths-route__stations" id="depths-route-stations" role="list" aria-label="Abacus outposts and cleavage crossings"></div>
+          <div class="depths-node-progress">
+            <div class="depths-node-progress__label">
+              <span>OUTPOSTS SEALED IN ORDER</span>
+              <strong id="depths-node-progress-label">0 / 3 NODES</strong>
+            </div>
+            <div
+              class="depths-node-progress__track"
+              id="depths-node-progress"
+              role="progressbar"
+              aria-label="Outpost activation progress"
+              aria-valuemin="0"
+              aria-valuemax="3"
+              aria-valuenow="0"
+              aria-valuetext="0 of 3 outposts sealed"
+            ><i id="depths-node-progress-fill"></i></div>
+            <p id="depths-node-status" role="status" aria-live="polite" aria-atomic="true"></p>
+          </div>
           <div class="depths-shadow" id="depths-shadow">
             <div class="depths-shadow__heading">
               <span>SHADOW PROXIMITY</span>
@@ -201,7 +219,7 @@
             </div>
             <div class="game-hud__progress">
               <div class="game-hud__progress-label">
-                <span>BALANCED COLUMNS</span>
+                <span id="hud-progress-label">BALANCED COLUMNS</span>
                 <strong id="hud-balanced-count">0 / 7</strong>
               </div>
               <div class="game-hud__progress-track" id="hud-progress" role="progressbar" aria-label="Balanced column progress" aria-valuemin="0" aria-valuemax="7" aria-valuenow="0" aria-valuetext="0 of 7 columns balanced">
@@ -230,8 +248,8 @@
             <p class="lesson-guide__hint" id="lesson-hint" hidden></p>
           </section>
           <div class="challenge-bar">
-            <div class="challenge-target"><span>THE REQUIRED SUM</span><strong id="target-value">07</strong></div>
-            <div class="challenge-current"><span>YOUR COUNT</span><strong id="current-value" aria-live="polite">00</strong></div>
+            <div class="challenge-target"><span id="challenge-target-label">THE REQUIRED SUM</span><strong id="target-value">07</strong></div>
+            <div class="challenge-current"><span id="challenge-current-label">YOUR COUNT</span><strong id="current-value" aria-live="polite">00</strong></div>
             <div class="challenge-level"><span id="challenge-level-name">SLIDE YOUR FIRST BEAD</span> <span aria-hidden="true">·</span> <span id="challenge-level-roman">1 / 3</span></div>
           </div>
           <div class="canvas-frame">
@@ -273,8 +291,8 @@
         <div class="instruction-grid">
           <article class="instruction-card glass-panel"><span class="instruction-number">01</span><h2>Follow the field guide</h2><p>The Forgotten Quarry highlights the bead and rod to work on. Use <strong>Need a hint?</strong> for a nudge; slide the glowing bead itself in the first lesson, then balance three rods and the full ledger.</p></article>
           <article class="instruction-card glass-panel"><span class="instruction-number">02</span><h2>Set each rod</h2><p>Drag a bead down to engage it or back up to rest; it snaps into place without crossing its neighbors. Or choose a rod button to add crystals. Each rod holds zero to five; activate it again at five to clear it.</p></article>
-          <article class="instruction-card glass-panel"><span class="instruction-number">03</span><h2>Seal your answer</h2><p>Match every rod's displayed target sum, then choose <strong>Check the sum</strong>. Only a complete, exact board opens the next level.</p></article>
-          <article class="instruction-card glass-panel"><span class="instruction-number">04</span><h2>Mind the countdown</h2><p>Each trial lasts two minutes. Pause to hold the clock; in the Shattered Depths, a shadow replays your path three seconds later. Proximity warnings give you time to evade it; a collision costs eight seconds. When time expires, restart to begin a fresh attempt. Earn 100 points for each balanced rod in each guided puzzle and 10 bonus points for every second left when you seal the ledger. The sound control toggles game tones.</p></article>
+          <article class="instruction-card glass-panel"><span class="instruction-number">03</span><h2>Seal each node in order</h2><p>In the Shattered Depths, reach the highlighted outpost and match its independent target sum across every rod. Check the node to lock it and activate the next one; all three node sums must match before the overall total of 23 seals the vault.</p></article>
+          <article class="instruction-card glass-panel"><span class="instruction-number">04</span><h2>Mind the countdown</h2><p>Each trial lasts two minutes. Pause to hold the clock; in the Shattered Depths, a shadow replays your path three seconds later. Proximity warnings give you time to evade it; a collision costs eight seconds. Warning cracks count down before a cleavage plane shatters; leave the marked zone or be displaced to safety with a six-second penalty. When time expires, restart to begin a fresh attempt. The sound control toggles game tones.</p></article>
         </div>
         <div class="instruction-tip"><span aria-hidden="true">✧</span><p><strong>Keeper's note</strong> — On the main menu, guide the explorer with the arrow keys or WASD; hold the on-screen arrows on smaller screens and avoid the quarry boulders. In a trial, drag beads with a mouse or touch. Focus the canvas, use Left/Right to choose a rod and Up/Down to select a bead, then press Enter or Space to slide it.</p></div>
         <button class="button button-primary" type="button" data-screen-target="levels">Choose a level <span class="button-arrow" aria-hidden="true">→</span></button>

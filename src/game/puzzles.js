@@ -54,16 +54,22 @@ export const PUZZLES = Object.freeze({
       Object.freeze({
         name: "Rim Array",
         location: "The Upper Shelf",
+        activationOrder: 1,
+        target: 6,
         columns: Object.freeze([0, 1]),
       }),
       Object.freeze({
         name: "Cleavage Span",
         location: "The Narrow Bridge",
+        activationOrder: 2,
+        target: 9,
         columns: Object.freeze([2, 3, 4]),
       }),
       Object.freeze({
         name: "Blackglass Vault",
         location: "The Deep Chamber",
+        activationOrder: 3,
+        target: 8,
         columns: Object.freeze([5, 6]),
       }),
     ]),
@@ -187,8 +193,63 @@ export function normalizePuzzleConfig(puzzle, columnCount, beadsPerColumn) {
     throw new RangeError("Puzzle target must equal the sum of its columnTargets.");
   }
 
+  let stations = puzzle.stations;
+  if (stations !== undefined) {
+    if (!Array.isArray(stations) || stations.length === 0) {
+      throw new TypeError("Puzzle stations must be a non-empty array.");
+    }
+
+    const assignedColumns = new Set();
+    stations = stations.map((station, index) => {
+      if (
+        !station
+        || typeof station !== "object"
+        || typeof station.name !== "string"
+        || station.name.trim().length === 0
+        || typeof station.location !== "string"
+        || station.location.trim().length === 0
+        || station.activationOrder !== index + 1
+        || !Number.isSafeInteger(station.target)
+        || station.target < 0
+        || !Array.isArray(station.columns)
+        || station.columns.length === 0
+        || new Set(station.columns).size !== station.columns.length
+        || station.columns.some((column) => (
+          !Number.isInteger(column) || column < 0 || column >= columnCount
+        ))
+      ) {
+        throw new TypeError(`Puzzle station ${index + 1} has invalid node configuration.`);
+      }
+
+      for (const column of station.columns) {
+        if (assignedColumns.has(column)) {
+          throw new RangeError(`Puzzle column ${column} is assigned to more than one station.`);
+        }
+        assignedColumns.add(column);
+      }
+
+      const stationTarget = station.columns.reduce((sum, column) => sum + columnTargets[column], 0);
+      if (station.target !== stationTarget) {
+        throw new RangeError(
+          `Puzzle station ${station.name} target must equal its column targets (${stationTarget}).`,
+        );
+      }
+      return { ...station, columns: [...station.columns] };
+    });
+
+    if (
+      assignedColumns.size !== columnCount
+      || Array.from({ length: columnCount }, (_, column) => column)
+        .some((column) => !assignedColumns.has(column))
+      || stations.reduce((sum, station) => sum + station.target, 0) !== columnTargetTotal
+    ) {
+      throw new RangeError("Puzzle stations must partition every column and match the overall target.");
+    }
+  }
+
   return {
     ...puzzle,
+    stations,
     target: target ?? columnTargetTotal,
     timeLimitSeconds,
     columnTargets: [...columnTargets],

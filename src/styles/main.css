@@ -1267,6 +1267,19 @@ input:focus-visible {
   box-shadow: inset 0 0 0 1px rgba(120, 229, 238, 0.22);
 }
 
+.rod-button.is-node-active {
+  border-color: rgba(243, 189, 105, 0.48);
+  background: linear-gradient(180deg, rgba(243, 189, 105, 0.075), rgba(12, 14, 17, 0.58));
+}
+
+.rod-button.is-node-active .rod-label {
+  color: #dec18d;
+}
+
+.rod-button.is-locked:not(.is-correct) {
+  filter: saturate(0.55);
+}
+
 .rod-button.is-correct {
   border-color: rgba(120, 229, 238, 0.72);
   background: linear-gradient(180deg, rgba(120, 229, 238, 0.12), rgba(12, 14, 17, 0.58));
@@ -3247,6 +3260,15 @@ html.reduce-motion *::after {
   box-shadow: 0 0 16px rgba(243, 189, 105, 0.08);
 }
 
+.depths-station[data-state="objective"] {
+  border-style: dashed;
+  border-color: rgba(243, 189, 105, 0.46);
+}
+
+.depths-station[data-state="current"] {
+  border-color: rgba(177, 108, 117, 0.38);
+}
+
 .depths-station[data-state="secured"] {
   border-color: rgba(120, 229, 238, 0.44);
   background: linear-gradient(160deg, rgba(120, 229, 238, 0.08), rgba(7, 8, 13, 0.72));
@@ -3375,6 +3397,56 @@ html.reduce-motion *::after {
   box-shadow: none;
 }
 
+.depths-node-progress {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.depths-node-progress__label {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: #87878e;
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: 0.1em;
+}
+
+.depths-node-progress__label strong {
+  color: var(--amber);
+  font-weight: 400;
+}
+
+.depths-node-progress__track {
+  height: 4px;
+  overflow: hidden;
+  border: 1px solid rgba(243, 189, 105, 0.18);
+  background: rgba(3, 5, 9, 0.9);
+}
+
+.depths-node-progress__track i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: linear-gradient(90deg, #a56c4a, #f3bd69, #78dce7);
+  box-shadow: 0 0 8px rgba(243, 189, 105, 0.38);
+  transition: width 240ms ease-out;
+}
+
+#depths-node-status {
+  min-height: 12px;
+  margin: 0;
+  color: #aca2a0;
+  font-family: var(--mono);
+  font-size: 7px;
+  line-height: 1.5;
+}
+
+.depths-route.is-secured #depths-node-status {
+  color: var(--cyan);
+}
+
 @keyframes cleavage-beacon {
   to {
     opacity: 0.4;
@@ -3489,6 +3561,8 @@ html.reduce-motion *::after {
 
   .depths-route__heading {
     align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 7px 10px;
   }
 
   .depths-route__heading h2 {
@@ -3496,8 +3570,9 @@ html.reduce-motion *::after {
   }
 
   .depths-route__current {
-    max-width: 104px;
+    max-width: calc(50% - 5px);
     font-size: 6px;
+    text-align: left;
   }
 
   .depths-route__current strong {
@@ -3527,6 +3602,10 @@ html.reduce-motion *::after {
     letter-spacing: 0;
   }
 
+  .depths-node-progress {
+    margin-bottom: 9px;
+  }
+
   .depths-shadow__heading > strong {
     font-size: 7px;
   }
@@ -3535,7 +3614,8 @@ html.reduce-motion *::after {
 @media (prefers-reduced-motion: reduce) {
   .depths-station,
   .depths-shadow__fill,
-  .depths-shadow__marker {
+  .depths-shadow__marker,
+  .depths-node-progress__track i {
     transition: none;
   }
 }
